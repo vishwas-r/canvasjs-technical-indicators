@@ -2,7 +2,14 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Technical indicators on a StockChart</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockChart with technical indicators</title>
+<style>
+  body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2933; background: #f5f7fa; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 16px; color: #52606d; }
+  #chartContainer { width: 100%; height: 1520px; background: #fff; border: 1px solid #e4e7eb; border-radius: 8px; overflow: hidden; }
+</style>
 <script type="text/javascript" src="https://cdn.canvasjs.com/canvasjs.stock.min.js"></script>
 <script type="text/javascript" src="../src/technical-indicators-core.js"></script>
 <script type="text/javascript" src="../src/indicators/simple-moving-average.js"></script>
@@ -13,6 +20,7 @@
 <script type="text/javascript" src="../src/indicators/moving-average-convergence-divergence.js"></script>
 <script type="text/javascript" src="../src/indicators/stochastic-oscillator.js"></script>
 <script type="text/javascript" src="../src/indicators/average-true-range.js"></script>
+<script type="text/javascript" src="../src/indicators/average-directional-index.js"></script>
 <script type="text/javascript" src="../src/indicators/on-balance-volume.js"></script>
 <script type="text/javascript">
 var seed = 12345;
@@ -44,27 +52,34 @@ window.onload = function() {
 
   var stockChart = new CanvasJS.StockChart("chartContainer", {
     theme: "light2",
-    title: { text: "StockChart with technical indicators", fontSize: 20 },
     charts: [{
       toolTip: { shared: true },
-      axisX: { crosshair: { enabled: true, snapToDataPoint: true } },
-      axisY: { prefix: "$" },
+      legend: { verticalAlign: "top", horizontalAlign: "left", fontSize: 12 },
+      axisX: {
+        crosshair: { enabled: true, snapToDataPoint: true },
+        valueFormatString: "DD MMM",
+        labelFontSize: 11
+      },
+      axisY: { prefix: "$", includeZero: false, labelFontSize: 11 },
       data: [{ type: "candlestick", name: "Price", dataPoints: priceDataPoints }]
     }, {
       height: 90,
-      axisX: { crosshair: { enabled: true, snapToDataPoint: true } },
+      axisX: { crosshair: { enabled: true, snapToDataPoint: true }, tickLength: 0, labelFormatter: function() { return ""; } },
+      axisY: { labelFontSize: 11 },
       data: [{ type: "column", name: "Volume", dataPoints: volumeDataPoints }]
     }],
-    navigator: { data: [{ dataPoints: navigatorDataPoints }] },
+    navigator: { height: 90, data: [{ dataPoints: navigatorDataPoints }] },
     indicators: [
       { type: "sma", period: 20 },
+      { type: "ema", period: 50, color: "#FF6D00" },
       { type: "bollinger", period: 20, standardDeviations: 2, color: "#8E24AA" },
       { type: "vwap", reset: "none", volumeChartIndex: 1, volumeSeriesIndex: 0, color: "#00897B" },
-      { type: "rsi", period: 14 },
-      { type: "macd", fast: 12, slow: 26, signal: 9 },
-      { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3 },
-      { type: "atr", period: 14 },
-      { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0 }
+      { type: "rsi", period: 14, paneHeight: 120 },
+      { type: "macd", fast: 12, slow: 26, signal: 9, paneHeight: 120 },
+      { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3, paneHeight: 120 },
+      { type: "atr", period: 14, paneHeight: 120 },
+      { type: "adx", period: 14, paneHeight: 120 },
+      { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0, paneHeight: 120 }
     ]
   });
 
@@ -80,12 +95,15 @@ window.onload = function() {
 
     lastDataPoint.y = [lastDataPoint.y[0], Math.max(lastDataPoint.y[1], newClosePrice), Math.min(lastDataPoint.y[2], newClosePrice), newClosePrice];
     lastDataPoint.color = newClosePrice >= lastDataPoint.y[0] ? "#26A69A" : "#EF5350";
+    navigatorDataPoints[navigatorDataPoints.length - 1].y = newClosePrice;
     indicatorSet.update();
   }, 2000);
 };
 </script>
 </head>
 <body>
-<div id="chartContainer" style="height: 1100px; width: 100%;"></div>
+<h1>StockChart with Technical Indicators</h1>
+<p>Candlestick price chart with SMA, EMA, Bollinger Bands, VWAP overlays and RSI, MACD, Stochastic, ATR, ADX, OBV panes.</p>
+<div id="chartContainer"></div>
 </body>
 </html>

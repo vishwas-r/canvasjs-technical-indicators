@@ -1,6 +1,6 @@
 # CanvasJS Technical Indicators
 
-Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Nine indicators, one small file each, plain ES5, no dependencies.
+Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Ten indicators, one small file each, plain ES5, no dependencies.
 
 ![Playground: SMA and Bollinger Bands on the price chart, RSI and MACD in their own panes](docs/images/playground.png)
 
@@ -90,6 +90,7 @@ Defaults are in brackets. `source` is `"open"`, `"high"`, `"low"` or `"close"`.
 | `macd` | `moving-average-convergence-divergence.js` | pane | `fast` (12), `slow` (26), `signal` (9), `source`, `positiveColor`, `negativeColor` |
 | `stochastic` | `stochastic-oscillator.js` | pane | `period` (14), `smoothing` (3), `signalPeriod` (3), `overbought` (80), `oversold` (20). Needs OHLC |
 | `atr` | `average-true-range.js` | pane | `period` (14). Needs OHLC |
+| `adx` | `average-directional-index.js` | pane | `period` (14), `threshold` (25). Needs OHLC |
 | `obv` | `on-balance-volume.js` | pane | none. Needs volume |
 
 Options every indicator accepts: `id`, `color`, `options` (raw CanvasJS options merged into each generated series), and for panes `paneHeight` (default 120) and `paneOptions` (merged into the pane's chart options).
@@ -145,7 +146,7 @@ The code is plain ES5: no transpiling, no `let`/`const`, arrow functions or othe
 
 ## Roadmap
 
-Incremental (last-bar) updates for very large datasets, ADX, CCI, Williams %R, MFI, Parabolic SAR, Supertrend, Ichimoku. Pull requests for any of these are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Incremental (last-bar) updates for very large datasets, CCI, Williams %R, MFI, Parabolic SAR, Supertrend, Ichimoku. Pull requests for any of these are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Notes
 

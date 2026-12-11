@@ -4,23 +4,23 @@ var useMinified = process.argv.indexOf("--min") !== -1;
 var useDistribution = process.argv.indexOf("--dist") !== -1 || useMinified;
 var base = path.join(__dirname, "..", useDistribution ? "dist" : "src") + path.sep;
 var warnings = [];
-var context = { console: { warn: function(message) { warnings.push(message); } } };
+var context = { console: { warn: function (message) { warnings.push(message); } } };
 context.window = context;
 vm.createContext(context);
 function load(file) { vm.runInContext(fs.readFileSync(base + file, "utf8"), context, { filename: file }); }
-if(useDistribution) {
+if (useDistribution) {
   load(useMinified ? "technical-indicators.min.js" : "technical-indicators.js");
 } else {
   load("technical-indicators-core.js");
-  fs.readdirSync(base + "indicators").forEach(function(file) { load("indicators/" + file); });
+  fs.readdirSync(base + "indicators").forEach(function (file) { load("indicators/" + file); });
 }
 console.log("Testing " + (useMinified ? "dist/technical-indicators.min.js" : (useDistribution ? "dist/technical-indicators.js" : "src/")));
 var TI = context.TechnicalIndicators;
 var failures = 0;
-function check(name, condition, detail) { if(!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
+function check(name, condition, detail) { if (!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
 function near(actual, expected, tolerance) { return Math.abs(actual - expected) <= (tolerance || 0.01); }
 
-check("registered 9 types", TI.getRegisteredTypes().length === 9, TI.getRegisteredTypes().join(","));
+check("registered 10 types", TI.getRegisteredTypes().length === 10, TI.getRegisteredTypes().join(","));
 
 var calc = TI.calculations;
 var sma = calc.simpleMovingAverage([1, 2, 3, 4, 5], 3);
@@ -29,12 +29,12 @@ var ema = calc.exponentialSmoothing([1, 2, 3, 4, 5], 3, 0.5);
 check("ema", ema[2] === 2 && ema[3] === 3 && ema[4] === 4, JSON.stringify(ema));
 
 function candlesFromCloses(closes) {
-  return closes.map(function(close, index) { return { x: index, y: [close, close + 1, close - 1, close], volume: 100 + index }; });
+  return closes.map(function (close, index) { return { x: index, y: [close, close + 1, close - 1, close], volume: 100 + index }; });
 }
 function stockChartFor(closes, indicators) {
   var dataPoints = candlesFromCloses(closes);
-  var volumePoints = dataPoints.map(function(point) { return { x: point.x, y: point.volume }; });
-  var chart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: dataPoints }] }, { data: [{ type: "column", dataPoints: volumePoints }] }], indicators: indicators }, renderCount: 0, render: function() { this.renderCount++; } };
+  var volumePoints = dataPoints.map(function (point) { return { x: point.x, y: point.volume }; });
+  var chart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: dataPoints }] }, { data: [{ type: "column", dataPoints: volumePoints }] }], indicators: indicators }, renderCount: 0, render: function () { this.renderCount++; } };
   return chart;
 }
 var wilderCloses = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.00, 46.03, 46.41, 46.22, 45.64];
@@ -72,14 +72,14 @@ check("remove pane", steadySet.remove("macd") === true && steadyChart.options.ch
 steadySet.destroy();
 check("destroy restores options", steadyChart.options.charts.length === 2 && steadyChart.options.charts[0].data.length === 1);
 
-var plainChart = { options: { data: [{ type: "candlestick", dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "sma", period: 5 }, { type: "rsi" }, { type: "bollinger" }, { type: "nonsense" }, { type: "ema", period: 0 }] }, render: function() {} };
+var plainChart = { options: { data: [{ type: "candlestick", dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "sma", period: 5 }, { type: "rsi" }, { type: "bollinger" }, { type: "nonsense" }, { type: "ema", period: 0 }] }, render: function () { } };
 TI.apply(plainChart);
 check("plain chart gets overlays only", plainChart.options.data.length === 1 + 1 + 2, String(plainChart.options.data.length));
 check("warning for pane indicator in Chart", warnings.indexOf("TechnicalIndicators: rsi is supported only in StockChart") !== -1, warnings.join(" | "));
 check("warning for unknown type", warnings.join("|").indexOf("Unknown indicator") !== -1);
 check("warning for invalid period", warnings.join("|").indexOf("period must be a whole number") !== -1);
 
-var lineOnly = { options: { data: [{ type: "line", dataPoints: wilderCloses.map(function(value, index) { return { x: index, y: value }; }) }], indicators: [{ type: "vwap" }, { type: "sma", period: 3 }] }, render: function() {} };
+var lineOnly = { options: { data: [{ type: "line", dataPoints: wilderCloses.map(function (value, index) { return { x: index, y: value }; }) }], indicators: [{ type: "vwap" }, { type: "sma", period: 3 }] }, render: function () { } };
 TI.apply(lineOnly);
 check("ohlc-only indicator warns on line data, sma still works", warnings.join("|").indexOf("vwap needs candlestick or OHLC data") !== -1 && lineOnly.options.data.length === 2);
 
@@ -89,7 +89,7 @@ check("options() adds series without a chart", preprocessed.data.length === 2 &&
 // automatic mode
 var renderCalls = 0;
 function FakeChart(options) { this.options = options; }
-FakeChart.prototype.render = function() { renderCalls++; };
+FakeChart.prototype.render = function () { renderCalls++; };
 var namespace = { Chart: FakeChart };
 TI.enable(namespace);
 TI.enable(namespace);
@@ -113,7 +113,7 @@ TI.register({
   requiresVolume: false,
   defaults: { period: 20 },
   integerParameters: ["period"],
-  calculate: function(candles, parameters) {
+  calculate: function (candles, parameters) {
     var calculations = TI.calculations;
     return {
       upperBand: calculations.rollingExtreme(calculations.extractValues(candles, "high"), parameters.period, true),
@@ -121,13 +121,37 @@ TI.register({
     };
   },
   series: [
-    { type: "rangeArea", outputs: ["upperBand", "lowerBand"], colorIndex: 0, label: function(parameters) { return "Donchian (" + parameters.period + ")"; } }
+    { type: "rangeArea", outputs: ["upperBand", "lowerBand"], colorIndex: 0, label: function (parameters) { return "Donchian (" + parameters.period + ")"; } }
   ]
 });
-var donchianChart = { options: { data: [{ type: "candlestick", dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "donchian", period: 5 }] }, render: function() {} };
+var donchianChart = { options: { data: [{ type: "candlestick", dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "donchian", period: 5 }] }, render: function () { } };
 TI.apply(donchianChart);
 var donchianPoint = donchianChart.options.data[1].dataPoints[0];
 check("custom indicator from the README works", donchianChart.options.data[1].type === "rangeArea" && donchianChart.options.data[1].name === "Donchian (5)" && donchianPoint.y[1] > donchianPoint.y[0], JSON.stringify(donchianPoint));
-check("undefined option keeps the default period", (function() { var chartWithUndefined = { options: { data: [{ dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "sma", period: undefined }] }, render: function() {} }; TI.apply(chartWithUndefined); return chartWithUndefined.options.data[1].name === "SMA (20)"; })());
+check("undefined option keeps the default period", (function () { var chartWithUndefined = { options: { data: [{ dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "sma", period: undefined }] }, render: function () { } }; TI.apply(chartWithUndefined); return chartWithUndefined.options.data[1].name === "SMA (20)"; })());
+
+// ADX independent calculation check (period 3)
+var adxCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 11, 9, 10] },
+  { x: 2, y: [10, 12, 10, 11] },
+  { x: 3, y: [11, 13, 11, 12] },
+  { x: 4, y: [12, 12.5, 10, 10.5] },
+  { x: 5, y: [10.5, 11, 9, 9.5] },
+  { x: 6, y: [9.5, 10.5, 8.5, 9] }
+];
+var adxChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: adxCandles }] }], indicators: [{ type: "adx", period: 3 }] }, render: function () { } };
+TI.apply(adxChart);
+var adxPane = adxChart.options.charts[1];
+var adxLine = adxPane.data[0].dataPoints;
+var plusDiLine = adxPane.data[1].dataPoints;
+var minusDiLine = adxPane.data[2].dataPoints;
+check("adx pane options and series count", adxPane.data.length === 3 && adxPane.axisY.maximum === 100 && adxPane.axisY.stripLines[0].value === 25);
+check("adx +DI/-DI start at bar 3 with expected values", plusDiLine[0].x === 3 && near(plusDiLine[0].y, 50, 0.001) && near(minusDiLine[0].y, 0, 0.001) && near(plusDiLine[1].y, 400 / 13, 0.001) && near(minusDiLine[1].y, 200 / 13, 0.001), JSON.stringify(plusDiLine));
+check("adx line starts at bar 5 with expected Wilder values", adxLine[0].x === 5 && near(adxLine[0].y, 1300 / 27, 0.001) && adxLine[1].x === 6 && near(adxLine[1].y, 3380 / 81, 0.001), JSON.stringify(adxLine));
+
+var flatAdxChart = stockChartFor([10, 10, 10, 10, 10, 10, 10, 10], [{ type: "adx", period: 3 }]);
+TI.apply(flatAdxChart);
+check("adx stays 0 on flat directional moves", near(flatAdxChart.options.charts[2].data[0].dataPoints[0].y, 0, 1e-9));
 console.log(failures === 0 ? "ALL PASSED" : failures + " FAILED");
 process.exit(failures === 0 ? 0 : 1);

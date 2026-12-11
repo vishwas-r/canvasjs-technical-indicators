@@ -25,6 +25,7 @@
 <script src="../src/indicators/moving-average-convergence-divergence.js"></script>
 <script src="../src/indicators/stochastic-oscillator.js"></script>
 <script src="../src/indicators/average-true-range.js"></script>
+<script src="../src/indicators/average-directional-index.js"></script>
 <script src="../src/indicators/on-balance-volume.js"></script>
 <script type="text/javascript">
 var baseChartHeight = 560;
@@ -39,6 +40,7 @@ var indicatorChoices = [
   { label: "MACD 12/26/9", configuration: { type: "macd", fast: 12, slow: 26, signal: 9 } },
   { label: "Stochastic 14/3/3", configuration: { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3 } },
   { label: "ATR 14", configuration: { type: "atr", period: 14 } },
+  { label: "ADX 14", configuration: { type: "adx", period: 14 } },
   { label: "OBV", configuration: { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0 } }
 ];
 var activeCount = { pane: 0 };
