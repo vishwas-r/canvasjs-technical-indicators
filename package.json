@@ -1,7 +1,7 @@
 {
   "name": "canvasjs-technical-indicators",
   "version": "1.0.0",
-  "description": "Technical indicators (SMA, EMA, Bollinger Bands, VWAP, Supertrend, Parabolic SAR, RSI, MACD, Stochastic, ATR, ADX, CCI, MFI, OBV) for CanvasJS Chart and StockChart. Plain ES5, one file per indicator.",
+  "description": "Technical indicators (SMA, EMA, Bollinger Bands, Keltner Channels, Ichimoku Cloud, VWAP, Supertrend, Parabolic SAR, RSI, Stochastic RSI, MACD, Stochastic, Williams %R, ATR, ADX, CCI, MFI, CMF, OBV) for CanvasJS Chart and StockChart. Plain ES5, one file per indicator.",
   "browser": "dist/technical-indicators.min.js",
   "files": [
     "dist",

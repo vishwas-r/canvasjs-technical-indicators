@@ -20,16 +20,21 @@
 <script src="../src/indicators/simple-moving-average.js"></script>
 <script src="../src/indicators/exponential-moving-average.js"></script>
 <script src="../src/indicators/bollinger-bands.js"></script>
+<script src="../src/indicators/keltner-channels.js"></script>
+<script src="../src/indicators/ichimoku-cloud.js"></script>
 <script src="../src/indicators/volume-weighted-average-price.js"></script>
 <script src="../src/indicators/supertrend.js"></script>
 <script src="../src/indicators/parabolic-sar.js"></script>
 <script src="../src/indicators/relative-strength-index.js"></script>
+<script src="../src/indicators/stochastic-rsi.js"></script>
 <script src="../src/indicators/moving-average-convergence-divergence.js"></script>
 <script src="../src/indicators/stochastic-oscillator.js"></script>
+<script src="../src/indicators/williams-percent-range.js"></script>
 <script src="../src/indicators/average-true-range.js"></script>
 <script src="../src/indicators/average-directional-index.js"></script>
 <script src="../src/indicators/commodity-channel-index.js"></script>
 <script src="../src/indicators/money-flow-index.js"></script>
+<script src="../src/indicators/chaikin-money-flow.js"></script>
 <script src="../src/indicators/on-balance-volume.js"></script>
 <script type="text/javascript">
 var baseChartHeight = 560;
@@ -39,16 +44,21 @@ var indicatorChoices = [
   { label: "SMA 20", configuration: { type: "sma", period: 20 } },
   { label: "EMA 50", configuration: { type: "ema", period: 50 } },
   { label: "Bollinger 20, 2", configuration: { type: "bollinger", period: 20, standardDeviations: 2 } },
+  { label: "Keltner 20, 2", configuration: { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2 } },
+  { label: "Ichimoku 9/26/52", configuration: { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 } },
   { label: "VWAP", configuration: { type: "vwap", reset: "none", volumeChartIndex: 1, volumeSeriesIndex: 0 } },
   { label: "Supertrend 10, 3", configuration: { type: "supertrend", period: 10, multiplier: 3 } },
   { label: "PSAR 0.02/0.2", configuration: { type: "psar", step: 0.02, max: 0.2 } },
   { label: "RSI 14", configuration: { type: "rsi", period: 14 } },
+  { label: "Stoch RSI 14", configuration: { type: "stochrsi", rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3 } },
   { label: "MACD 12/26/9", configuration: { type: "macd", fast: 12, slow: 26, signal: 9 } },
   { label: "Stochastic 14/3/3", configuration: { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3 } },
+  { label: "Williams %R 14", configuration: { type: "williamsr", period: 14 } },
   { label: "ATR 14", configuration: { type: "atr", period: 14 } },
   { label: "ADX 14", configuration: { type: "adx", period: 14 } },
   { label: "CCI 20", configuration: { type: "cci", period: 20 } },
   { label: "MFI 14", configuration: { type: "mfi", period: 14, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { label: "CMF 20", configuration: { type: "cmf", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
   { label: "OBV", configuration: { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0 } }
 ];
 var activeCount = { pane: 0 };

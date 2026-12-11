@@ -26,7 +26,7 @@
 
     #chartContainer {
       width: 100%;
-      height: 1400px;
+      height: 1760px;
       background: #fff;
       border: 1px solid #e4e7eb;
       border-radius: 8px;
@@ -38,16 +38,21 @@
   <script type="text/javascript" src="../src/indicators/simple-moving-average.js"></script>
   <script type="text/javascript" src="../src/indicators/exponential-moving-average.js"></script>
   <script type="text/javascript" src="../src/indicators/bollinger-bands.js"></script>
+  <script type="text/javascript" src="../src/indicators/keltner-channels.js"></script>
+  <script type="text/javascript" src="../src/indicators/ichimoku-cloud.js"></script>
   <script type="text/javascript" src="../src/indicators/volume-weighted-average-price.js"></script>
   <script type="text/javascript" src="../src/indicators/supertrend.js"></script>
   <script type="text/javascript" src="../src/indicators/parabolic-sar.js"></script>
   <script type="text/javascript" src="../src/indicators/relative-strength-index.js"></script>
+  <script type="text/javascript" src="../src/indicators/stochastic-rsi.js"></script>
   <script type="text/javascript" src="../src/indicators/moving-average-convergence-divergence.js"></script>
   <script type="text/javascript" src="../src/indicators/stochastic-oscillator.js"></script>
+  <script type="text/javascript" src="../src/indicators/williams-percent-range.js"></script>
   <script type="text/javascript" src="../src/indicators/average-true-range.js"></script>
   <script type="text/javascript" src="../src/indicators/average-directional-index.js"></script>
   <script type="text/javascript" src="../src/indicators/commodity-channel-index.js"></script>
   <script type="text/javascript" src="../src/indicators/money-flow-index.js"></script>
+  <script type="text/javascript" src="../src/indicators/chaikin-money-flow.js"></script>
   <script type="text/javascript" src="../src/indicators/on-balance-volume.js"></script>
   <script type="text/javascript">
     var seed = 12345;
@@ -112,16 +117,21 @@
           { type: "sma", period: 20 },
           { type: "ema", period: 50, color: "#FF6D00" },
           { type: "bollinger", period: 20, standardDeviations: 2, color: "#8E24AA" },
+          { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2, color: "#00ACC1" },
+          { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 },
           { type: "vwap", reset: "none", volumeChartIndex: 1, volumeSeriesIndex: 0, color: "#00897B" },
           { type: "supertrend", period: 10, multiplier: 3 },
           { type: "psar", step: 0.02, max: 0.2 },
           { type: "rsi", period: 14, paneHeight: 110 },
+          { type: "stochrsi", rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3, paneHeight: 110 },
           { type: "macd", fast: 12, slow: 26, signal: 9, paneHeight: 110 },
           { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3, paneHeight: 110 },
+          { type: "williamsr", period: 14, paneHeight: 110 },
           { type: "atr", period: 14, paneHeight: 110 },
           { type: "adx", period: 14, paneHeight: 110 },
           { type: "cci", period: 20, paneHeight: 110 },
           { type: "mfi", period: 14, volumeChartIndex: 1, volumeSeriesIndex: 0, paneHeight: 110 },
+          { type: "cmf", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0, paneHeight: 110 },
           { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0, paneHeight: 110 }
         ]
       });
@@ -147,8 +157,8 @@
 
 <body>
   <h1>StockChart with Technical Indicators</h1>
-  <p>Candlestick price chart with SMA, EMA, Bollinger Bands, VWAP, Supertrend, Parabolic SAR overlays and RSI, MACD,
-    Stochastic, ATR, ADX, CCI, MFI, OBV panes.</p>
+  <p>Candlestick price chart with SMA, EMA, Bollinger, Keltner, Ichimoku, VWAP, Supertrend, Parabolic SAR overlays and
+    RSI, Stoch RSI, MACD, Stochastic, Williams %R, ATR, ADX, CCI, MFI, CMF, OBV panes.</p>
   <div id="chartContainer"></div>
 </body>
 

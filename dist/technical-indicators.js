@@ -28,6 +28,10 @@
     return Object.prototype.toString.call(value) === "[object Array]";
   }
 
+  function isDate(value) {
+    return Object.prototype.toString.call(value) === "[object Date]";
+  }
+
   function isFiniteNumber(value) {
     return (typeof value === "number" && isFinite(value));
   }
@@ -289,6 +293,43 @@
       }
 
       return ranges;
+    },
+
+    relativeStrengthIndex: function(values, period) {
+      var gains = [null];
+      var losses = [null];
+      var change = 0;
+      var indexValues = [];
+
+      if(values.length === 0) {
+        return indexValues;
+      }
+
+      for(var i = 1; i < values.length; i++) {
+        if(isNullOrUndefined(values[i]) || isNullOrUndefined(values[i - 1])) {
+          gains.push(null);
+          losses.push(null);
+        } else {
+          change = values[i] - values[i - 1];
+          gains.push(change > 0 ? change : 0);
+          losses.push(change < 0 ? -change : 0);
+        }
+      }
+
+      var averageGains = this.exponentialSmoothing(gains, period, 1 / period);
+      var averageLosses = this.exponentialSmoothing(losses, period, 1 / period);
+
+      for(var j = 0; j < values.length; j++) {
+        if(isNullOrUndefined(averageGains[j]) || isNullOrUndefined(averageLosses[j])) {
+          indexValues.push(null);
+        } else if(averageLosses[j] === 0) {
+          indexValues.push(averageGains[j] === 0 ? 50 : 100);
+        } else {
+          indexValues.push(100 - 100 / (1 + averageGains[j] / averageLosses[j]));
+        }
+      }
+
+      return indexValues;
     }
   };
 
@@ -419,32 +460,99 @@
     return series;
   }
 
+  function toNumericX(value) {
+    return isDate(value) ? value.getTime() : value;
+  }
+
+  function inferBarStep(candles) {
+    var minimumStep = null;
+    var start = Math.max(1, candles.length - 10);
+    var difference = 0;
+
+    for(var i = start; i < candles.length; i++) {
+      difference = toNumericX(candles[i].x) - toNumericX(candles[i - 1].x);
+
+      if(isFiniteNumber(difference) && difference > 0 && (isNullOrUndefined(minimumStep) || difference < minimumStep)) {
+        minimumStep = difference;
+      }
+    }
+
+    if(!isNullOrUndefined(minimumStep)) {
+      return minimumStep;
+    }
+
+    return isDate(candles[candles.length - 1].x) ? 86400000 : 1;
+  }
+
+  function resolveOffsetX(candles, targetIndex, inferredStep) {
+    if(targetIndex < 0) {
+      return null;
+    }
+
+    if(targetIndex < candles.length) {
+      return candles[targetIndex].x;
+    }
+
+    if(candles.length < 2) {
+      return null;
+    }
+
+    var lastX = candles[candles.length - 1].x;
+    var extraBars = targetIndex - (candles.length - 1);
+
+    if(isDate(lastX)) {
+      return new Date(lastX.getTime() + extraBars * inferredStep);
+    }
+
+    return lastX + extraBars * inferredStep;
+  }
+
   function buildDataPoints(descriptor, calculation, parameters) {
     var dataPoints = [];
     var candles = calculation.candles;
     var outputs = calculation.outputs;
     var positiveColor = isNullOrUndefined(parameters.positiveColor) ? defaultPositiveColor : parameters.positiveColor;
     var negativeColor = isNullOrUndefined(parameters.negativeColor) ? defaultNegativeColor : parameters.negativeColor;
+    var barOffset = 0;
+    var inferredStep = 0;
     var upperValue = null;
     var lowerValue = null;
     var value = null;
+    var pointX = null;
     var dataPoint = null;
     var hasStarted = false;
 
+    if(!isNullOrUndefined(descriptor.offset)) {
+      barOffset = (typeof descriptor.offset === "function") ? descriptor.offset(parameters) : descriptor.offset;
+    }
+
+    if(barOffset > 0 && candles.length >= 2) {
+      inferredStep = inferBarStep(candles);
+    }
+
     for(var i = 0; i < candles.length; i++) {
+      pointX = (barOffset === 0) ? candles[i].x : resolveOffsetX(candles, i + barOffset, inferredStep);
+
+      if(isNullOrUndefined(pointX)) {
+        continue;
+      }
+
       if(descriptor.type === "rangeArea") {
         upperValue = outputs[descriptor.outputs[0]][i];
         lowerValue = outputs[descriptor.outputs[1]][i];
 
         if(!isNullOrUndefined(upperValue) && !isNullOrUndefined(lowerValue)) {
-          dataPoints.push({ x: candles[i].x, y: [lowerValue, upperValue] });
+          hasStarted = true;
+          dataPoints.push({ x: pointX, y: [lowerValue, upperValue] });
+        } else if(descriptor.breakOnNull === true && hasStarted === true) {
+          dataPoints.push({ x: pointX, y: null });
         }
       } else {
         value = outputs[descriptor.output][i];
 
         if(!isNullOrUndefined(value)) {
           hasStarted = true;
-          dataPoint = { x: candles[i].x, y: value };
+          dataPoint = { x: pointX, y: value };
 
           if(descriptor.colorBySign === true) {
             dataPoint.color = (value >= 0) ? positiveColor : negativeColor;
@@ -454,7 +562,7 @@
 
           dataPoints.push(dataPoint);
         } else if(descriptor.breakOnNull === true && hasStarted === true) {
-          dataPoints.push({ x: candles[i].x, y: null });
+          dataPoints.push({ x: pointX, y: null });
         }
       }
     }
@@ -1051,6 +1159,67 @@
   });
 })(window);
 
+/* Chaikin Money Flow. Pane. Works only in StockChart. Needs OHLC and volume.
+ * { type: "cmf", period: 20, paneHeight: 120 } */
+(function(window) {
+  "use strict";
+
+  window.TechnicalIndicators.register({
+    type: "cmf",
+    name: "Chaikin Money Flow",
+    placement: "pane",
+    requiresOhlc: true,
+    requiresVolume: true,
+    defaults: { period: 20 },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var moneyFlowVolumes = [];
+      var chaikinMoneyFlow = [];
+      var highLowRange = 0;
+      var multiplier = 0;
+      var moneyFlowVolumeSum = 0;
+      var volumeSum = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        highLowRange = candles[i].high - candles[i].low;
+        multiplier = (highLowRange === 0) ? 0 : ((candles[i].close - candles[i].low) - (candles[i].high - candles[i].close)) / highLowRange;
+        moneyFlowVolumes.push(multiplier * candles[i].volume);
+
+        moneyFlowVolumeSum += moneyFlowVolumes[i];
+        volumeSum += candles[i].volume;
+
+        if(i >= period) {
+          moneyFlowVolumeSum -= moneyFlowVolumes[i - period];
+          volumeSum -= candles[i - period].volume;
+        }
+
+        if(i < period - 1) {
+          chaikinMoneyFlow.push(null);
+        } else {
+          chaikinMoneyFlow.push(volumeSum === 0 ? 0 : moneyFlowVolumeSum / volumeSum);
+        }
+      }
+
+      return { chaikinMoneyFlow: chaikinMoneyFlow };
+    },
+    series: [
+      { type: "line", output: "chaikinMoneyFlow", colorIndex: 0, label: function(parameters) { return "CMF (" + parameters.period + ")"; } }
+    ],
+    paneOptions: function() {
+      return {
+        axisY: {
+          minimum: -1,
+          maximum: 1,
+          stripLines: [
+            { value: 0, color: "#9E9E9E", thickness: 1, lineDashType: "dash" }
+          ]
+        }
+      };
+    }
+  });
+})(window);
+
 /* Commodity Channel Index. Pane. Works only in StockChart. Needs OHLC data.
  * { type: "cci", period: 20, overbought: 100, oversold: -100, paneHeight: 120 } */
 (function(window) {
@@ -1135,6 +1304,158 @@
     },
     series: [
       { type: "line", output: "average", colorIndex: 0, label: function(parameters) { return "EMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
+/* Ichimoku Cloud. Overlay. Works in Chart and StockChart. Needs OHLC data.
+ * { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  function midpointAverage(highs, lows, period) {
+    var highestHighs = calculations.rollingExtreme(highs, period, true);
+    var lowestLows = calculations.rollingExtreme(lows, period, false);
+    var midpoints = [];
+
+    for(var i = 0; i < highs.length; i++) {
+      if(isNullOrUndefined(highestHighs[i]) || isNullOrUndefined(lowestLows[i])) {
+        midpoints.push(null);
+      } else {
+        midpoints.push((highestHighs[i] + lowestLows[i]) / 2);
+      }
+    }
+
+    return midpoints;
+  }
+
+  function forwardDisplacement(parameters) {
+    return parameters.displacement;
+  }
+
+  function backwardDisplacement(parameters) {
+    return -parameters.displacement;
+  }
+
+  window.TechnicalIndicators.register({
+    type: "ichimoku",
+    name: "Ichimoku Cloud",
+    placement: "overlay",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 },
+    integerParameters: ["conversionPeriod", "basePeriod", "spanBPeriod", "displacement"],
+    calculate: function(candles, parameters) {
+      var highs = calculations.extractValues(candles, "high");
+      var lows = calculations.extractValues(candles, "low");
+      var closes = calculations.extractValues(candles, "close");
+      var tenkanSen = midpointAverage(highs, lows, parameters.conversionPeriod);
+      var kijunSen = midpointAverage(highs, lows, parameters.basePeriod);
+      var senkouSpanB = midpointAverage(highs, lows, parameters.spanBPeriod);
+      var senkouSpanA = [];
+      var bullishCloudA = [];
+      var bullishCloudB = [];
+      var bearishCloudA = [];
+      var bearishCloudB = [];
+
+      for(var i = 0; i < candles.length; i++) {
+        if(isNullOrUndefined(tenkanSen[i]) || isNullOrUndefined(kijunSen[i])) {
+          senkouSpanA.push(null);
+        } else {
+          senkouSpanA.push((tenkanSen[i] + kijunSen[i]) / 2);
+        }
+
+        if(isNullOrUndefined(senkouSpanA[i]) || isNullOrUndefined(senkouSpanB[i])) {
+          bullishCloudA.push(null);
+          bullishCloudB.push(null);
+          bearishCloudA.push(null);
+          bearishCloudB.push(null);
+        } else if(senkouSpanA[i] >= senkouSpanB[i]) {
+          bullishCloudA.push(senkouSpanA[i]);
+          bullishCloudB.push(senkouSpanB[i]);
+          bearishCloudA.push(null);
+          bearishCloudB.push(null);
+        } else {
+          bullishCloudA.push(null);
+          bullishCloudB.push(null);
+          bearishCloudA.push(senkouSpanB[i]);
+          bearishCloudB.push(senkouSpanA[i]);
+        }
+      }
+
+      return {
+        tenkanSen: tenkanSen,
+        kijunSen: kijunSen,
+        chikouSpan: closes,
+        senkouSpanA: senkouSpanA,
+        senkouSpanB: senkouSpanB,
+        bullishCloudA: bullishCloudA,
+        bullishCloudB: bullishCloudB,
+        bearishCloudA: bearishCloudA,
+        bearishCloudB: bearishCloudB
+      };
+    },
+    series: [
+      { type: "rangeArea", outputs: ["bullishCloudA", "bullishCloudB"], offset: forwardDisplacement, breakOnNull: true, trendColor: "positive", label: "Kumo Bullish", seriesOptions: { showInLegend: false, lineThickness: 0, fillOpacity: 0.14, connectNullData: false } },
+      { type: "rangeArea", outputs: ["bearishCloudA", "bearishCloudB"], offset: forwardDisplacement, breakOnNull: true, trendColor: "negative", label: "Kumo Bearish", seriesOptions: { showInLegend: false, lineThickness: 0, fillOpacity: 0.14, connectNullData: false } },
+      { type: "line", output: "tenkanSen", colorIndex: 0, label: function(parameters) { return "Tenkan-sen (" + parameters.conversionPeriod + ")"; }, seriesOptions: { lineThickness: 1.5 } },
+      { type: "line", output: "kijunSen", colorIndex: 1, label: function(parameters) { return "Kijun-sen (" + parameters.basePeriod + ")"; }, seriesOptions: { lineThickness: 1.5 } },
+      { type: "line", output: "chikouSpan", offset: backwardDisplacement, colorIndex: 2, label: function(parameters) { return "Chikou Span (" + parameters.displacement + ")"; }, seriesOptions: { lineThickness: 1.5 } },
+      { type: "line", output: "senkouSpanA", offset: forwardDisplacement, trendColor: "positive", label: "Senkou Span A", seriesOptions: { lineThickness: 1 } },
+      { type: "line", output: "senkouSpanB", offset: forwardDisplacement, trendColor: "negative", label: function(parameters) { return "Senkou Span B (" + parameters.spanBPeriod + ")"; }, seriesOptions: { lineThickness: 1 } }
+    ]
+  });
+})(window);
+
+/* Keltner Channels. Overlay. Works in Chart and StockChart. Needs OHLC data.
+ * { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "keltner",
+    name: "Keltner Channels",
+    placement: "overlay",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { period: 20, atrPeriod: 10, multiplier: 2, source: "close" },
+    integerParameters: ["period", "atrPeriod"],
+    validate: function(parameters) {
+      if(!isFiniteNumber(parameters.multiplier) || parameters.multiplier <= 0) {
+        return "multiplier must be a positive number";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var middleBand = calculations.exponentialSmoothing(sourceValues, parameters.period, 2 / (parameters.period + 1));
+      var averageTrueRanges = calculations.exponentialSmoothing(calculations.trueRange(candles), parameters.atrPeriod, 1 / parameters.atrPeriod);
+      var upperBand = [];
+      var lowerBand = [];
+
+      for(var i = 0; i < candles.length; i++) {
+        if(isNullOrUndefined(middleBand[i]) || isNullOrUndefined(averageTrueRanges[i])) {
+          upperBand.push(null);
+          lowerBand.push(null);
+        } else {
+          upperBand.push(middleBand[i] + parameters.multiplier * averageTrueRanges[i]);
+          lowerBand.push(middleBand[i] - parameters.multiplier * averageTrueRanges[i]);
+        }
+      }
+
+      return { upperBand: upperBand, middleBand: middleBand, lowerBand: lowerBand };
+    },
+    series: [
+      { type: "rangeArea", outputs: ["upperBand", "lowerBand"], colorIndex: 0, label: function(parameters) { return "Keltner (" + parameters.period + ", " + parameters.multiplier + ", " + parameters.atrPeriod + ")"; } },
+      { type: "line", output: "middleBand", colorIndex: 0, label: "Keltner Middle", seriesOptions: { lineThickness: 1, lineDashType: "dash" } }
     ]
   });
 })(window);
@@ -1422,7 +1743,6 @@
   "use strict";
 
   var calculations = window.TechnicalIndicators.calculations;
-  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
 
   window.TechnicalIndicators.register({
     type: "rsi",
@@ -1433,37 +1753,9 @@
     defaults: { period: 14, overbought: 70, oversold: 30, source: "close" },
     integerParameters: ["period"],
     calculate: function(candles, parameters) {
-      var sourceValues = calculations.extractValues(candles, parameters.source);
-      var gains = [null];
-      var losses = [null];
-      var change = 0;
-      var relativeStrengthIndex = [];
-
-      for(var i = 1; i < sourceValues.length; i++) {
-        if(isNullOrUndefined(sourceValues[i]) || isNullOrUndefined(sourceValues[i - 1])) {
-          gains.push(null);
-          losses.push(null);
-        } else {
-          change = sourceValues[i] - sourceValues[i - 1];
-          gains.push(change > 0 ? change : 0);
-          losses.push(change < 0 ? -change : 0);
-        }
-      }
-
-      var averageGains = calculations.exponentialSmoothing(gains, parameters.period, 1 / parameters.period);
-      var averageLosses = calculations.exponentialSmoothing(losses, parameters.period, 1 / parameters.period);
-
-      for(var j = 0; j < sourceValues.length; j++) {
-        if(isNullOrUndefined(averageGains[j]) || isNullOrUndefined(averageLosses[j])) {
-          relativeStrengthIndex.push(null);
-        } else if(averageLosses[j] === 0) {
-          relativeStrengthIndex.push(averageGains[j] === 0 ? 50 : 100);
-        } else {
-          relativeStrengthIndex.push(100 - 100 / (1 + averageGains[j] / averageLosses[j]));
-        }
-      }
-
-      return { relativeStrengthIndex: relativeStrengthIndex };
+      return {
+        relativeStrengthIndex: calculations.relativeStrengthIndex(calculations.extractValues(candles, parameters.source), parameters.period)
+      };
     },
     series: [
       { type: "line", output: "relativeStrengthIndex", colorIndex: 0, label: function(parameters) { return "RSI (" + parameters.period + ")"; } }
@@ -1548,6 +1840,62 @@
     series: [
       { type: "line", output: "stochasticLine", colorIndex: 0, label: function(parameters) { return "Stochastic (" + parameters.period + ", " + parameters.smoothing + ", " + parameters.signalPeriod + ")"; } },
       { type: "line", output: "signalLine", colorIndex: 1, label: "Signal" }
+    ],
+    paneOptions: function(parameters) {
+      return {
+        axisY: {
+          minimum: 0,
+          maximum: 100,
+          stripLines: [
+            { value: parameters.overbought, color: "#9E9E9E", thickness: 1, lineDashType: "dash" },
+            { value: parameters.oversold, color: "#9E9E9E", thickness: 1, lineDashType: "dash" }
+          ]
+        }
+      };
+    }
+  });
+})(window);
+
+/* Stochastic RSI. Pane. Works only in StockChart.
+ * { type: "stochrsi", rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3, overbought: 80, oversold: 20, source: "close", paneHeight: 120 } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "stochrsi",
+    name: "Stochastic RSI",
+    placement: "pane",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3, overbought: 80, oversold: 20, source: "close" },
+    integerParameters: ["rsiPeriod", "stochPeriod", "kPeriod", "dPeriod"],
+    calculate: function(candles, parameters) {
+      var rsiValues = calculations.relativeStrengthIndex(calculations.extractValues(candles, parameters.source), parameters.rsiPeriod);
+      var highestRsi = calculations.rollingExtreme(rsiValues, parameters.stochPeriod, true);
+      var lowestRsi = calculations.rollingExtreme(rsiValues, parameters.stochPeriod, false);
+      var rawStochasticRsi = [];
+      var rsiRange = 0;
+
+      for(var i = 0; i < rsiValues.length; i++) {
+        if(isNullOrUndefined(rsiValues[i]) || isNullOrUndefined(highestRsi[i]) || isNullOrUndefined(lowestRsi[i])) {
+          rawStochasticRsi.push(null);
+        } else {
+          rsiRange = highestRsi[i] - lowestRsi[i];
+          rawStochasticRsi.push(rsiRange === 0 ? 50 : ((rsiValues[i] - lowestRsi[i]) / rsiRange) * 100);
+        }
+      }
+
+      var kLine = (parameters.kPeriod === 1) ? rawStochasticRsi : calculations.simpleMovingAverage(rawStochasticRsi, parameters.kPeriod);
+      var dLine = (parameters.dPeriod === 1) ? kLine : calculations.simpleMovingAverage(kLine, parameters.dPeriod);
+
+      return { kLine: kLine, dLine: dLine };
+    },
+    series: [
+      { type: "line", output: "kLine", colorIndex: 0, label: function(parameters) { return "Stoch RSI %K (" + parameters.rsiPeriod + ", " + parameters.stochPeriod + ", " + parameters.kPeriod + ", " + parameters.dPeriod + ")"; } },
+      { type: "line", output: "dLine", colorIndex: 1, label: "%D" }
     ],
     paneOptions: function(parameters) {
       return {
@@ -1696,5 +2044,56 @@
     series: [
       { type: "line", output: "weightedAveragePrice", colorIndex: 0, label: "VWAP" }
     ]
+  });
+})(window);
+
+/* Williams %R. Pane. Works only in StockChart. Needs OHLC data.
+ * { type: "williamsr", period: 14, overbought: -20, oversold: -80, paneHeight: 120 } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "williamsr",
+    name: "Williams %R",
+    placement: "pane",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { period: 14, overbought: -20, oversold: -80 },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var highestHighs = calculations.rollingExtreme(calculations.extractValues(candles, "high"), parameters.period, true);
+      var lowestLows = calculations.rollingExtreme(calculations.extractValues(candles, "low"), parameters.period, false);
+      var williamsPercentRange = [];
+      var priceRange = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        if(isNullOrUndefined(highestHighs[i]) || isNullOrUndefined(lowestLows[i])) {
+          williamsPercentRange.push(null);
+        } else {
+          priceRange = highestHighs[i] - lowestLows[i];
+          williamsPercentRange.push(priceRange === 0 ? -50 : ((highestHighs[i] - candles[i].close) / priceRange) * -100);
+        }
+      }
+
+      return { williamsPercentRange: williamsPercentRange };
+    },
+    series: [
+      { type: "line", output: "williamsPercentRange", colorIndex: 0, label: function(parameters) { return "Williams %R (" + parameters.period + ")"; } }
+    ],
+    paneOptions: function(parameters) {
+      return {
+        axisY: {
+          minimum: -100,
+          maximum: 0,
+          stripLines: [
+            { value: parameters.overbought, color: "#9E9E9E", thickness: 1, lineDashType: "dash" },
+            { value: parameters.oversold, color: "#9E9E9E", thickness: 1, lineDashType: "dash" }
+          ]
+        }
+      };
+    }
   });
 })(window);

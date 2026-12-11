@@ -20,7 +20,7 @@ var failures = 0;
 function check(name, condition, detail) { if (!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
 function near(actual, expected, tolerance) { return Math.abs(actual - expected) <= (tolerance || 0.01); }
 
-check("registered 14 types", TI.getRegisteredTypes().length === 14, TI.getRegisteredTypes().join(","));
+check("registered 19 types", TI.getRegisteredTypes().length === 19, TI.getRegisteredTypes().join(","));
 
 var calc = TI.calculations;
 var sma = calc.simpleMovingAverage([1, 2, 3, 4, 5], 3);
@@ -222,5 +222,84 @@ check("psar uses scatter series with markerSize 4", psarSeries.type === "scatter
 check("psar values, trend colors and reversal", psarPoints[0].x === 1 && near(psarPoints[0].y, 9, 0.001) && psarPoints[0].color === "#26A69A" && near(psarPoints[1].y, 9, 0.001) && near(psarPoints[2].y, 9.16, 0.001) && near(psarPoints[3].y, 13.5, 0.001) && psarPoints[3].color === "#EF5350", JSON.stringify(psarPoints));
 TI.apply({ options: { data: [{ type: "candlestick", dataPoints: psarCandles }], indicators: [{ type: "psar", step: 0.3, max: 0.2 }] }, render: function() {} });
 check("psar validates step <= max", warnings.join("|").indexOf("step and initial must not exceed max") !== -1);
+
+// Williams %R independent calculation check (period 3)
+var williamsCandles = [
+  { x: 0, y: [10, 12, 8, 10] },
+  { x: 1, y: [10, 14, 9, 13] },
+  { x: 2, y: [13, 15, 11, 13] }
+];
+var williamsChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: williamsCandles }] }], indicators: [{ type: "williamsr", period: 3 }] }, render: function() {} };
+TI.apply(williamsChart);
+var williamsPane = williamsChart.options.charts[1];
+var williamsPoints = williamsPane.data[0].dataPoints;
+check("williamsr pane bounds and strip lines", williamsPane.axisY.minimum === -100 && williamsPane.axisY.maximum === 0 && williamsPane.axisY.stripLines.length === 2);
+check("williamsr value at bar 2 matches -200 / 7", williamsPoints[0].x === 2 && near(williamsPoints[0].y, -200 / 7, 0.001), JSON.stringify(williamsPoints));
+var flatWilliamsChart = stockChartFor([10, 10, 10, 10], [{ type: "williamsr", period: 3 }]);
+TI.apply(flatWilliamsChart);
+check("williamsr returns -50 on zero high-low range", near(flatWilliamsChart.options.charts[2].data[0].dataPoints[0].y, -50, 1e-9));
+
+// Stochastic RSI independent calculation check
+var stochRsiCloses = [10, 12, 11, 13, 15, 14, 16, 15];
+var stochRsiChart = { options: { charts: [{ data: [{ type: "line", dataPoints: stochRsiCloses.map(function(v, idx) { return { x: idx, y: v }; }) }] }], indicators: [{ type: "stochrsi", rsiPeriod: 3, stochPeriod: 3, kPeriod: 2, dPeriod: 2 }] }, render: function() {} };
+TI.apply(stochRsiChart);
+var stochRsiPane = stochRsiChart.options.charts[1];
+var stochRsiK = stochRsiPane.data[0].dataPoints;
+var stochRsiD = stochRsiPane.data[1].dataPoints;
+check("stochrsi %K and %D match independent calculation", stochRsiK[0].x === 6 && near(stochRsiK[0].y, 3900 / 119, 0.001) && stochRsiD.length >= 1, JSON.stringify(stochRsiK));
+
+// Keltner Channels independent calculation check (period 3, atrPeriod 3, multiplier 2)
+var keltnerCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 11, 9, 10] },
+  { x: 2, y: [10, 12, 10, 11] }
+];
+var keltnerChart = { options: { data: [{ type: "candlestick", dataPoints: keltnerCandles }], indicators: [{ type: "keltner", period: 3, atrPeriod: 3, multiplier: 2 }] }, render: function() {} };
+TI.apply(keltnerChart);
+var keltnerBand = keltnerChart.options.data[1].dataPoints;
+var keltnerMiddle = keltnerChart.options.data[2].dataPoints;
+check("keltner channels match EMA +/- multiplier * ATR", keltnerBand[0].x === 2 && keltnerBand[0].y[0] === 6 && keltnerBand[0].y[1] === 14 && keltnerMiddle[0].y === 10, JSON.stringify(keltnerBand));
+TI.apply({ options: { data: [{ type: "candlestick", dataPoints: keltnerCandles }], indicators: [{ type: "keltner", period: 3, multiplier: -1 }] }, render: function() {} });
+check("keltner validates positive multiplier", warnings.join("|").indexOf("multiplier must be a positive number") !== -1);
+
+// Chaikin Money Flow independent calculation check (period 2)
+var cmfCandles = [
+  { x: 0, y: [9, 12, 8, 11], volume: 100 },
+  { x: 1, y: [11, 14, 10, 11], volume: 300 }
+];
+var cmfChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: cmfCandles }] }], indicators: [{ type: "cmf", period: 2 }] }, render: function() {} };
+TI.apply(cmfChart);
+var cmfPane = cmfChart.options.charts[1];
+var cmfPoints = cmfPane.data[0].dataPoints;
+check("cmf pane bounds and value at bar 1 match -0.25", cmfPane.axisY.minimum === -1 && cmfPane.axisY.maximum === 1 && cmfPoints[0].x === 1 && near(cmfPoints[0].y, -0.25, 0.001), JSON.stringify(cmfPoints));
+
+// Ichimoku Cloud independent calculation and displacement check
+var ichimokuCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 12, 9, 11] },
+  { x: 2, y: [11, 14, 10, 13] },
+  { x: 3, y: [13, 15, 11, 14] }
+];
+var ichimokuChart = { options: { data: [{ type: "candlestick", dataPoints: ichimokuCandles }], indicators: [{ type: "ichimoku", conversionPeriod: 2, basePeriod: 3, spanBPeriod: 4, displacement: 2 }] }, render: function() {} };
+TI.apply(ichimokuChart);
+var tenkanPoints = ichimokuChart.options.data[3].dataPoints;
+var kijunPoints = ichimokuChart.options.data[4].dataPoints;
+var chikouPoints = ichimokuChart.options.data[5].dataPoints;
+var spanAPoints = ichimokuChart.options.data[6].dataPoints;
+var spanBPoints = ichimokuChart.options.data[7].dataPoints;
+check("ichimoku tenkan and kijun values", tenkanPoints[1].x === 2 && near(tenkanPoints[1].y, 11.5, 0.001) && kijunPoints[0].x === 2 && near(kijunPoints[0].y, 11, 0.001));
+check("ichimoku forward and backward displacement into future bars", spanAPoints[0].x === 4 && near(spanAPoints[0].y, 11.25, 0.001) && spanBPoints[0].x === 5 && near(spanBPoints[0].y, 11.5, 0.001) && chikouPoints[0].x === 0 && chikouPoints[0].y === 13 && chikouPoints[1].x === 1 && chikouPoints[1].y === 14, JSON.stringify(spanAPoints));
+
+// Ichimoku Date displacement check
+var dateIchimokuCandles = [
+  { x: new Date(2026, 0, 1), y: [9, 10, 8, 9] },
+  { x: new Date(2026, 0, 2), y: [9, 12, 9, 11] },
+  { x: new Date(2026, 0, 3), y: [11, 14, 10, 13] },
+  { x: new Date(2026, 0, 4), y: [13, 15, 11, 14] }
+];
+var dateIchimokuChart = { options: { data: [{ type: "candlestick", dataPoints: dateIchimokuCandles }], indicators: [{ type: "ichimoku", conversionPeriod: 2, basePeriod: 3, spanBPeriod: 4, displacement: 2 }] }, render: function() {} };
+TI.apply(dateIchimokuChart);
+var dateSpanBPoints = dateIchimokuChart.options.data[7].dataPoints;
+check("ichimoku projects Date x forward cleanly", Object.prototype.toString.call(dateSpanBPoints[0].x) === "[object Date]" && dateSpanBPoints[0].x.getDate() === 6);
 console.log(failures === 0 ? "ALL PASSED" : failures + " FAILED");
 process.exit(failures === 0 ? 0 : 1);

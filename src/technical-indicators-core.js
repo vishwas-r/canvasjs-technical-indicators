@@ -27,6 +27,10 @@
     return Object.prototype.toString.call(value) === "[object Array]";
   }
 
+  function isDate(value) {
+    return Object.prototype.toString.call(value) === "[object Date]";
+  }
+
   function isFiniteNumber(value) {
     return (typeof value === "number" && isFinite(value));
   }
@@ -288,6 +292,43 @@
       }
 
       return ranges;
+    },
+
+    relativeStrengthIndex: function(values, period) {
+      var gains = [null];
+      var losses = [null];
+      var change = 0;
+      var indexValues = [];
+
+      if(values.length === 0) {
+        return indexValues;
+      }
+
+      for(var i = 1; i < values.length; i++) {
+        if(isNullOrUndefined(values[i]) || isNullOrUndefined(values[i - 1])) {
+          gains.push(null);
+          losses.push(null);
+        } else {
+          change = values[i] - values[i - 1];
+          gains.push(change > 0 ? change : 0);
+          losses.push(change < 0 ? -change : 0);
+        }
+      }
+
+      var averageGains = this.exponentialSmoothing(gains, period, 1 / period);
+      var averageLosses = this.exponentialSmoothing(losses, period, 1 / period);
+
+      for(var j = 0; j < values.length; j++) {
+        if(isNullOrUndefined(averageGains[j]) || isNullOrUndefined(averageLosses[j])) {
+          indexValues.push(null);
+        } else if(averageLosses[j] === 0) {
+          indexValues.push(averageGains[j] === 0 ? 50 : 100);
+        } else {
+          indexValues.push(100 - 100 / (1 + averageGains[j] / averageLosses[j]));
+        }
+      }
+
+      return indexValues;
     }
   };
 
@@ -418,32 +459,99 @@
     return series;
   }
 
+  function toNumericX(value) {
+    return isDate(value) ? value.getTime() : value;
+  }
+
+  function inferBarStep(candles) {
+    var minimumStep = null;
+    var start = Math.max(1, candles.length - 10);
+    var difference = 0;
+
+    for(var i = start; i < candles.length; i++) {
+      difference = toNumericX(candles[i].x) - toNumericX(candles[i - 1].x);
+
+      if(isFiniteNumber(difference) && difference > 0 && (isNullOrUndefined(minimumStep) || difference < minimumStep)) {
+        minimumStep = difference;
+      }
+    }
+
+    if(!isNullOrUndefined(minimumStep)) {
+      return minimumStep;
+    }
+
+    return isDate(candles[candles.length - 1].x) ? 86400000 : 1;
+  }
+
+  function resolveOffsetX(candles, targetIndex, inferredStep) {
+    if(targetIndex < 0) {
+      return null;
+    }
+
+    if(targetIndex < candles.length) {
+      return candles[targetIndex].x;
+    }
+
+    if(candles.length < 2) {
+      return null;
+    }
+
+    var lastX = candles[candles.length - 1].x;
+    var extraBars = targetIndex - (candles.length - 1);
+
+    if(isDate(lastX)) {
+      return new Date(lastX.getTime() + extraBars * inferredStep);
+    }
+
+    return lastX + extraBars * inferredStep;
+  }
+
   function buildDataPoints(descriptor, calculation, parameters) {
     var dataPoints = [];
     var candles = calculation.candles;
     var outputs = calculation.outputs;
     var positiveColor = isNullOrUndefined(parameters.positiveColor) ? defaultPositiveColor : parameters.positiveColor;
     var negativeColor = isNullOrUndefined(parameters.negativeColor) ? defaultNegativeColor : parameters.negativeColor;
+    var barOffset = 0;
+    var inferredStep = 0;
     var upperValue = null;
     var lowerValue = null;
     var value = null;
+    var pointX = null;
     var dataPoint = null;
     var hasStarted = false;
 
+    if(!isNullOrUndefined(descriptor.offset)) {
+      barOffset = (typeof descriptor.offset === "function") ? descriptor.offset(parameters) : descriptor.offset;
+    }
+
+    if(barOffset > 0 && candles.length >= 2) {
+      inferredStep = inferBarStep(candles);
+    }
+
     for(var i = 0; i < candles.length; i++) {
+      pointX = (barOffset === 0) ? candles[i].x : resolveOffsetX(candles, i + barOffset, inferredStep);
+
+      if(isNullOrUndefined(pointX)) {
+        continue;
+      }
+
       if(descriptor.type === "rangeArea") {
         upperValue = outputs[descriptor.outputs[0]][i];
         lowerValue = outputs[descriptor.outputs[1]][i];
 
         if(!isNullOrUndefined(upperValue) && !isNullOrUndefined(lowerValue)) {
-          dataPoints.push({ x: candles[i].x, y: [lowerValue, upperValue] });
+          hasStarted = true;
+          dataPoints.push({ x: pointX, y: [lowerValue, upperValue] });
+        } else if(descriptor.breakOnNull === true && hasStarted === true) {
+          dataPoints.push({ x: pointX, y: null });
         }
       } else {
         value = outputs[descriptor.output][i];
 
         if(!isNullOrUndefined(value)) {
           hasStarted = true;
-          dataPoint = { x: candles[i].x, y: value };
+          dataPoint = { x: pointX, y: value };
 
           if(descriptor.colorBySign === true) {
             dataPoint.color = (value >= 0) ? positiveColor : negativeColor;
@@ -453,7 +561,7 @@
 
           dataPoints.push(dataPoint);
         } else if(descriptor.breakOnNull === true && hasStarted === true) {
-          dataPoints.push({ x: candles[i].x, y: null });
+          dataPoints.push({ x: pointX, y: null });
         }
       }
     }
