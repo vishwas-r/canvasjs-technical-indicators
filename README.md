@@ -1,6 +1,6 @@
 # CanvasJS Technical Indicators
 
-Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Ten indicators, one small file each, plain ES5, no dependencies.
+Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Fourteen indicators, one small file each, plain ES5, no dependencies.
 
 ![Playground: SMA and Bollinger Bands on the price chart, RSI and MACD in their own panes](docs/images/playground.png)
 
@@ -86,11 +86,15 @@ Defaults are in brackets. `source` is `"open"`, `"high"`, `"low"` or `"close"`.
 | `ema` | `exponential-moving-average.js` | overlay | `period` (20), `source` |
 | `bollinger` | `bollinger-bands.js` | overlay | `period` (20), `standardDeviations` (2), `source` |
 | `vwap` | `volume-weighted-average-price.js` | overlay | `reset` ("day" restarts every day for intraday bars; "none" for daily bars). Needs OHLC and volume |
+| `supertrend` | `supertrend.js` | overlay | `period` (10), `multiplier` (3), `positiveColor`, `negativeColor`. Needs OHLC |
+| `psar` | `parabolic-sar.js` | overlay | `step` (0.02), `initial` (same as `step`), `max` (0.2), `positiveColor`, `negativeColor`. Needs OHLC |
 | `rsi` | `relative-strength-index.js` | pane | `period` (14), `overbought` (70), `oversold` (30), `source` |
 | `macd` | `moving-average-convergence-divergence.js` | pane | `fast` (12), `slow` (26), `signal` (9), `source`, `positiveColor`, `negativeColor` |
 | `stochastic` | `stochastic-oscillator.js` | pane | `period` (14), `smoothing` (3), `signalPeriod` (3), `overbought` (80), `oversold` (20). Needs OHLC |
 | `atr` | `average-true-range.js` | pane | `period` (14). Needs OHLC |
 | `adx` | `average-directional-index.js` | pane | `period` (14), `threshold` (25). Needs OHLC |
+| `cci` | `commodity-channel-index.js` | pane | `period` (20), `overbought` (100), `oversold` (-100). Needs OHLC |
+| `mfi` | `money-flow-index.js` | pane | `period` (14), `overbought` (80), `oversold` (20). Needs OHLC and volume |
 | `obv` | `on-balance-volume.js` | pane | none. Needs volume |
 
 Options every indicator accepts: `id`, `color`, `options` (raw CanvasJS options merged into each generated series), and for panes `paneHeight` (default 120) and `paneOptions` (merged into the pane's chart options).
@@ -146,7 +150,7 @@ The code is plain ES5: no transpiling, no `let`/`const`, arrow functions or othe
 
 ## Roadmap
 
-Incremental (last-bar) updates for very large datasets, CCI, Williams %R, MFI, Parabolic SAR, Supertrend, Ichimoku. Pull requests for any of these are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Incremental (last-bar) updates for very large datasets, Williams %R, Ichimoku. Pull requests for any of these are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Notes
 

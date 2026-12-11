@@ -382,8 +382,16 @@
 
   function createSeriesShell(descriptor, parameters, paletteOffset) {
     var color = pickColor(isNullOrUndefined(descriptor.colorIndex) ? 0 : descriptor.colorIndex, parameters, paletteOffset);
+    var positiveColor = isNullOrUndefined(parameters.positiveColor) ? defaultPositiveColor : parameters.positiveColor;
+    var negativeColor = isNullOrUndefined(parameters.negativeColor) ? defaultNegativeColor : parameters.negativeColor;
     var label = (typeof descriptor.label === "function") ? descriptor.label(parameters) : descriptor.label;
     var series = { type: descriptor.type, name: label, showInLegend: true, markerSize: 0, dataPoints: [] };
+
+    if(descriptor.trendColor === "positive") {
+      color = positiveColor;
+    } else if(descriptor.trendColor === "negative") {
+      color = negativeColor;
+    }
 
     if(descriptor.type === "line") {
       series.color = color;
@@ -393,6 +401,10 @@
       series.color = color;
       series.fillOpacity = 0.15;
       series.lineThickness = 1;
+    } else if(descriptor.type === "scatter") {
+      series.color = color;
+      series.markerSize = 4;
+      series.yValueFormatString = "#,##0.00";
     } else if(descriptor.type === "column") {
       series.yValueFormatString = "#,##0.00";
 
@@ -417,6 +429,7 @@
     var lowerValue = null;
     var value = null;
     var dataPoint = null;
+    var hasStarted = false;
 
     for(var i = 0; i < candles.length; i++) {
       if(descriptor.type === "rangeArea") {
@@ -430,13 +443,18 @@
         value = outputs[descriptor.output][i];
 
         if(!isNullOrUndefined(value)) {
+          hasStarted = true;
           dataPoint = { x: candles[i].x, y: value };
 
           if(descriptor.colorBySign === true) {
             dataPoint.color = (value >= 0) ? positiveColor : negativeColor;
+          } else if(!isNullOrUndefined(descriptor.colorOutput) && !isNullOrUndefined(outputs[descriptor.colorOutput][i])) {
+            dataPoint.color = (outputs[descriptor.colorOutput][i] >= 0) ? positiveColor : negativeColor;
           }
 
           dataPoints.push(dataPoint);
+        } else if(descriptor.breakOnNull === true && hasStarted === true) {
+          dataPoints.push({ x: candles[i].x, y: null });
         }
       }
     }
@@ -867,6 +885,7 @@
     version: "1.0.0",
     calculations: calculations,
     isNullOrUndefined: isNullOrUndefined,
+    isFiniteNumber: isFiniteNumber,
     register: registerIndicator,
     getRegisteredTypes: getRegisteredTypes,
     getPlacement: getPlacement,
@@ -1032,6 +1051,68 @@
   });
 })(window);
 
+/* Commodity Channel Index. Pane. Works only in StockChart. Needs OHLC data.
+ * { type: "cci", period: 20, overbought: 100, oversold: -100, paneHeight: 120 } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "cci",
+    name: "Commodity Channel Index",
+    placement: "pane",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { period: 20, overbought: 100, oversold: -100 },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var typicalPrices = [];
+      var commodityChannelIndex = [];
+      var deviationSum = 0;
+      var meanDeviation = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        typicalPrices.push((candles[i].high + candles[i].low + candles[i].close) / 3);
+      }
+
+      var movingAverages = calculations.simpleMovingAverage(typicalPrices, period);
+
+      for(var j = 0; j < typicalPrices.length; j++) {
+        if(isNullOrUndefined(movingAverages[j])) {
+          commodityChannelIndex.push(null);
+        } else {
+          deviationSum = 0;
+
+          for(var k = j - period + 1; k <= j; k++) {
+            deviationSum += Math.abs(typicalPrices[k] - movingAverages[j]);
+          }
+
+          meanDeviation = deviationSum / period;
+          commodityChannelIndex.push(meanDeviation === 0 ? 0 : (typicalPrices[j] - movingAverages[j]) / (0.015 * meanDeviation));
+        }
+      }
+
+      return { commodityChannelIndex: commodityChannelIndex };
+    },
+    series: [
+      { type: "line", output: "commodityChannelIndex", colorIndex: 0, label: function(parameters) { return "CCI (" + parameters.period + ")"; } }
+    ],
+    paneOptions: function(parameters) {
+      return {
+        axisY: {
+          stripLines: [
+            { value: parameters.overbought, color: "#9E9E9E", thickness: 1, lineDashType: "dash" },
+            { value: parameters.oversold, color: "#9E9E9E", thickness: 1, lineDashType: "dash" }
+          ]
+        }
+      };
+    }
+  });
+})(window);
+
 /* Exponential Moving Average. Overlay. Works in Chart and StockChart.
  * { type: "ema", period: 20, source: "close" } */
 (function(window) {
@@ -1055,6 +1136,92 @@
     series: [
       { type: "line", output: "average", colorIndex: 0, label: function(parameters) { return "EMA (" + parameters.period + ")"; } }
     ]
+  });
+})(window);
+
+/* Money Flow Index. Pane. Works only in StockChart. Needs OHLC and volume.
+ * { type: "mfi", period: 14, overbought: 80, oversold: 20, paneHeight: 120 } */
+(function(window) {
+  "use strict";
+
+  window.TechnicalIndicators.register({
+    type: "mfi",
+    name: "Money Flow Index",
+    placement: "pane",
+    requiresOhlc: true,
+    requiresVolume: true,
+    defaults: { period: 14, overbought: 80, oversold: 20 },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var typicalPrices = [];
+      var positiveFlows = [];
+      var negativeFlows = [];
+      var moneyFlowIndex = [];
+      var rawMoneyFlow = 0;
+      var positiveSum = 0;
+      var negativeSum = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        typicalPrices.push((candles[i].high + candles[i].low + candles[i].close) / 3);
+      }
+
+      if(candles.length > 0) {
+        positiveFlows.push(0);
+        negativeFlows.push(0);
+        moneyFlowIndex.push(null);
+      }
+
+      for(var j = 1; j < candles.length; j++) {
+        rawMoneyFlow = typicalPrices[j] * candles[j].volume;
+
+        if(typicalPrices[j] > typicalPrices[j - 1]) {
+          positiveFlows.push(rawMoneyFlow);
+          negativeFlows.push(0);
+        } else if(typicalPrices[j] < typicalPrices[j - 1]) {
+          positiveFlows.push(0);
+          negativeFlows.push(rawMoneyFlow);
+        } else {
+          positiveFlows.push(0);
+          negativeFlows.push(0);
+        }
+
+        positiveSum += positiveFlows[j];
+        negativeSum += negativeFlows[j];
+
+        if(j > period) {
+          positiveSum -= positiveFlows[j - period];
+          negativeSum -= negativeFlows[j - period];
+        }
+
+        if(j < period) {
+          moneyFlowIndex.push(null);
+        } else if(positiveSum === 0 && negativeSum === 0) {
+          moneyFlowIndex.push(50);
+        } else if(negativeSum === 0) {
+          moneyFlowIndex.push(100);
+        } else {
+          moneyFlowIndex.push(100 - 100 / (1 + positiveSum / negativeSum));
+        }
+      }
+
+      return { moneyFlowIndex: moneyFlowIndex };
+    },
+    series: [
+      { type: "line", output: "moneyFlowIndex", colorIndex: 0, label: function(parameters) { return "MFI (" + parameters.period + ")"; } }
+    ],
+    paneOptions: function(parameters) {
+      return {
+        axisY: {
+          minimum: 0,
+          maximum: 100,
+          stripLines: [
+            { value: parameters.overbought, color: "#9E9E9E", thickness: 1, lineDashType: "dash" },
+            { value: parameters.oversold, color: "#9E9E9E", thickness: 1, lineDashType: "dash" }
+          ]
+        }
+      };
+    }
   });
 })(window);
 
@@ -1131,6 +1298,120 @@
     },
     series: [
       { type: "line", output: "onBalanceVolume", colorIndex: 0, label: "OBV" }
+    ]
+  });
+})(window);
+
+/* Parabolic SAR (Wilder). Overlay. Works in Chart and StockChart. Needs OHLC data.
+ * { type: "psar", step: 0.02, max: 0.2 } */
+(function(window) {
+  "use strict";
+
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "psar",
+    name: "Parabolic SAR",
+    placement: "overlay",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { step: 0.02, max: 0.2 },
+    validate: function(parameters) {
+      var initialFactor = isNullOrUndefined(parameters.initial) ? parameters.step : parameters.initial;
+
+      if(!isFiniteNumber(parameters.step) || parameters.step <= 0) {
+        return "step must be a positive number";
+      }
+
+      if(!isFiniteNumber(parameters.max) || parameters.max <= 0) {
+        return "max must be a positive number";
+      }
+
+      if(!isFiniteNumber(initialFactor) || initialFactor <= 0) {
+        return "initial must be a positive number";
+      }
+
+      if(initialFactor > parameters.max || parameters.step > parameters.max) {
+        return "step and initial must not exceed max";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var stepFactor = parameters.step;
+      var maximumFactor = parameters.max;
+      var initialFactor = isNullOrUndefined(parameters.initial) ? stepFactor : parameters.initial;
+      var parabolicSar = [];
+      var trend = [];
+
+      if(candles.length === 0) {
+        return { parabolicSar: parabolicSar, trend: trend };
+      }
+
+      parabolicSar.push(null);
+      trend.push(null);
+
+      if(candles.length === 1) {
+        return { parabolicSar: parabolicSar, trend: trend };
+      }
+
+      var isRising = (candles[1].close >= candles[0].close);
+      var sarValue = isRising ? candles[0].low : candles[0].high;
+      var extremePoint = isRising ? candles[1].high : candles[1].low;
+      var accelerationFactor = initialFactor;
+      var nextSar = 0;
+
+      parabolicSar.push(sarValue);
+      trend.push(isRising ? 1 : -1);
+
+      for(var i = 2; i < candles.length; i++) {
+        nextSar = sarValue + accelerationFactor * (extremePoint - sarValue);
+
+        if(isRising === true) {
+          /* Cap rising SAR at the prior two lows. */
+          nextSar = Math.min(nextSar, candles[i - 1].low, candles[i - 2].low);
+
+          if(candles[i].low < nextSar) {
+            isRising = false;
+            sarValue = Math.max(extremePoint, candles[i].high, candles[i - 1].high);
+            extremePoint = candles[i].low;
+            accelerationFactor = initialFactor;
+          } else {
+            sarValue = nextSar;
+
+            if(candles[i].high > extremePoint) {
+              extremePoint = candles[i].high;
+              accelerationFactor = Math.min(maximumFactor, accelerationFactor + stepFactor);
+            }
+          }
+        } else {
+          /* Floor falling SAR at the prior two highs. */
+          nextSar = Math.max(nextSar, candles[i - 1].high, candles[i - 2].high);
+
+          if(candles[i].high > nextSar) {
+            isRising = true;
+            sarValue = Math.min(extremePoint, candles[i].low, candles[i - 1].low);
+            extremePoint = candles[i].high;
+            accelerationFactor = initialFactor;
+          } else {
+            sarValue = nextSar;
+
+            if(candles[i].low < extremePoint) {
+              extremePoint = candles[i].low;
+              accelerationFactor = Math.min(maximumFactor, accelerationFactor + stepFactor);
+            }
+          }
+        }
+
+        parabolicSar.push(sarValue);
+        trend.push(isRising ? 1 : -1);
+      }
+
+      return { parabolicSar: parabolicSar, trend: trend };
+    },
+    series: [
+      { type: "scatter", output: "parabolicSar", colorOutput: "trend", colorIndex: 0, label: function(parameters) { return "PSAR (" + parameters.step + ", " + parameters.max + ")"; } }
     ]
   });
 })(window);
@@ -1280,6 +1561,91 @@
         }
       };
     }
+  });
+})(window);
+
+/* Supertrend. Overlay. Works in Chart and StockChart. Needs OHLC data.
+ * { type: "supertrend", period: 10, multiplier: 3 } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "supertrend",
+    name: "Supertrend",
+    placement: "overlay",
+    requiresOhlc: true,
+    requiresVolume: false,
+    defaults: { period: 10, multiplier: 3 },
+    integerParameters: ["period"],
+    validate: function(parameters) {
+      if(!isFiniteNumber(parameters.multiplier) || parameters.multiplier <= 0) {
+        return "multiplier must be a positive number";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var multiplier = parameters.multiplier;
+      var averageTrueRanges = calculations.exponentialSmoothing(calculations.trueRange(candles), period, 1 / period);
+      var uptrend = [];
+      var downtrend = [];
+      var midpoint = 0;
+      var basicUpperBand = 0;
+      var basicLowerBand = 0;
+      var finalUpperBand = null;
+      var finalLowerBand = null;
+      var previousFinalUpper = null;
+      var previousFinalLower = null;
+      var trendDirection = 1;
+
+      for(var i = 0; i < candles.length; i++) {
+        if(isNullOrUndefined(averageTrueRanges[i])) {
+          uptrend.push(null);
+          downtrend.push(null);
+        } else {
+          midpoint = (candles[i].high + candles[i].low) / 2;
+          basicUpperBand = midpoint + multiplier * averageTrueRanges[i];
+          basicLowerBand = midpoint - multiplier * averageTrueRanges[i];
+
+          if(isNullOrUndefined(previousFinalUpper) || isNullOrUndefined(previousFinalLower)) {
+            finalUpperBand = basicUpperBand;
+            finalLowerBand = basicLowerBand;
+            trendDirection = (candles[i].close >= midpoint) ? 1 : -1;
+          } else {
+            finalUpperBand = (basicUpperBand < previousFinalUpper || candles[i - 1].close > previousFinalUpper) ? basicUpperBand : previousFinalUpper;
+            finalLowerBand = (basicLowerBand > previousFinalLower || candles[i - 1].close < previousFinalLower) ? basicLowerBand : previousFinalLower;
+
+            if(trendDirection === 1 && candles[i].close < finalLowerBand) {
+              trendDirection = -1;
+            } else if(trendDirection === -1 && candles[i].close > finalUpperBand) {
+              trendDirection = 1;
+            }
+          }
+
+          previousFinalUpper = finalUpperBand;
+          previousFinalLower = finalLowerBand;
+
+          if(trendDirection === 1) {
+            uptrend.push(finalLowerBand);
+            downtrend.push(null);
+          } else {
+            uptrend.push(null);
+            downtrend.push(finalUpperBand);
+          }
+        }
+      }
+
+      return { uptrend: uptrend, downtrend: downtrend };
+    },
+    series: [
+      { type: "line", output: "uptrend", breakOnNull: true, trendColor: "positive", label: function(parameters) { return "Supertrend Up (" + parameters.period + ", " + parameters.multiplier + ")"; }, seriesOptions: { connectNullData: false } },
+      { type: "line", output: "downtrend", breakOnNull: true, trendColor: "negative", label: function(parameters) { return "Supertrend Down (" + parameters.period + ", " + parameters.multiplier + ")"; }, seriesOptions: { connectNullData: false } }
+    ]
   });
 })(window);
 

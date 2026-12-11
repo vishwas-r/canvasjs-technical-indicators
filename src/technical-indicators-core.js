@@ -381,8 +381,16 @@
 
   function createSeriesShell(descriptor, parameters, paletteOffset) {
     var color = pickColor(isNullOrUndefined(descriptor.colorIndex) ? 0 : descriptor.colorIndex, parameters, paletteOffset);
+    var positiveColor = isNullOrUndefined(parameters.positiveColor) ? defaultPositiveColor : parameters.positiveColor;
+    var negativeColor = isNullOrUndefined(parameters.negativeColor) ? defaultNegativeColor : parameters.negativeColor;
     var label = (typeof descriptor.label === "function") ? descriptor.label(parameters) : descriptor.label;
     var series = { type: descriptor.type, name: label, showInLegend: true, markerSize: 0, dataPoints: [] };
+
+    if(descriptor.trendColor === "positive") {
+      color = positiveColor;
+    } else if(descriptor.trendColor === "negative") {
+      color = negativeColor;
+    }
 
     if(descriptor.type === "line") {
       series.color = color;
@@ -392,6 +400,10 @@
       series.color = color;
       series.fillOpacity = 0.15;
       series.lineThickness = 1;
+    } else if(descriptor.type === "scatter") {
+      series.color = color;
+      series.markerSize = 4;
+      series.yValueFormatString = "#,##0.00";
     } else if(descriptor.type === "column") {
       series.yValueFormatString = "#,##0.00";
 
@@ -416,6 +428,7 @@
     var lowerValue = null;
     var value = null;
     var dataPoint = null;
+    var hasStarted = false;
 
     for(var i = 0; i < candles.length; i++) {
       if(descriptor.type === "rangeArea") {
@@ -429,13 +442,18 @@
         value = outputs[descriptor.output][i];
 
         if(!isNullOrUndefined(value)) {
+          hasStarted = true;
           dataPoint = { x: candles[i].x, y: value };
 
           if(descriptor.colorBySign === true) {
             dataPoint.color = (value >= 0) ? positiveColor : negativeColor;
+          } else if(!isNullOrUndefined(descriptor.colorOutput) && !isNullOrUndefined(outputs[descriptor.colorOutput][i])) {
+            dataPoint.color = (outputs[descriptor.colorOutput][i] >= 0) ? positiveColor : negativeColor;
           }
 
           dataPoints.push(dataPoint);
+        } else if(descriptor.breakOnNull === true && hasStarted === true) {
+          dataPoints.push({ x: candles[i].x, y: null });
         }
       }
     }
@@ -866,6 +884,7 @@
     version: "1.0.0",
     calculations: calculations,
     isNullOrUndefined: isNullOrUndefined,
+    isFiniteNumber: isFiniteNumber,
     register: registerIndicator,
     getRegisteredTypes: getRegisteredTypes,
     getPlacement: getPlacement,

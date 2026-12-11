@@ -20,7 +20,7 @@ var failures = 0;
 function check(name, condition, detail) { if (!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
 function near(actual, expected, tolerance) { return Math.abs(actual - expected) <= (tolerance || 0.01); }
 
-check("registered 10 types", TI.getRegisteredTypes().length === 10, TI.getRegisteredTypes().join(","));
+check("registered 14 types", TI.getRegisteredTypes().length === 14, TI.getRegisteredTypes().join(","));
 
 var calc = TI.calculations;
 var sma = calc.simpleMovingAverage([1, 2, 3, 4, 5], 3);
@@ -153,5 +153,74 @@ check("adx line starts at bar 5 with expected Wilder values", adxLine[0].x === 5
 var flatAdxChart = stockChartFor([10, 10, 10, 10, 10, 10, 10, 10], [{ type: "adx", period: 3 }]);
 TI.apply(flatAdxChart);
 check("adx stays 0 on flat directional moves", near(flatAdxChart.options.charts[2].data[0].dataPoints[0].y, 0, 1e-9));
+
+// CCI independent calculation check (period 3)
+var cciCandles = [
+  { x: 0, y: [9, 11, 9, 10] },
+  { x: 1, y: [11, 13, 11, 12] },
+  { x: 2, y: [13, 15, 13, 14] },
+  { x: 3, y: [13, 15, 13, 14] }
+];
+var cciChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: cciCandles }] }], indicators: [{ type: "cci", period: 3 }] }, render: function() {} };
+TI.apply(cciChart);
+var cciPane = cciChart.options.charts[1];
+var cciPoints = cciPane.data[0].dataPoints;
+check("cci pane strip lines and series", cciPane.axisY.stripLines.length === 2 && cciPane.axisY.stripLines[0].value === 100 && cciPane.axisY.stripLines[1].value === -100);
+check("cci values match independent calculation", cciPoints[0].x === 2 && near(cciPoints[0].y, 100, 0.001) && cciPoints[1].x === 3 && near(cciPoints[1].y, 50, 0.001), JSON.stringify(cciPoints));
+var flatCciChart = stockChartFor([10, 10, 10, 10], [{ type: "cci", period: 3 }]);
+TI.apply(flatCciChart);
+check("cci returns 0 on flat typical price", near(flatCciChart.options.charts[2].data[0].dataPoints[0].y, 0, 1e-9));
+
+// MFI independent calculation check (period 3)
+var mfiCandles = [
+  { x: 0, y: [9, 11, 9, 10], volume: 100 },
+  { x: 1, y: [11, 13, 11, 12], volume: 200 },
+  { x: 2, y: [10, 12, 10, 11], volume: 100 },
+  { x: 3, y: [12, 14, 12, 13], volume: 300 }
+];
+var mfiChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: mfiCandles }] }], indicators: [{ type: "mfi", period: 3 }] }, render: function() {} };
+TI.apply(mfiChart);
+var mfiPane = mfiChart.options.charts[1];
+var mfiPoints = mfiPane.data[0].dataPoints;
+check("mfi pane options and strip lines", mfiPane.axisY.minimum === 0 && mfiPane.axisY.maximum === 100 && mfiPane.axisY.stripLines[0].value === 80);
+check("mfi value at bar 3 matches 6300 / 74", mfiPoints[0].x === 3 && near(mfiPoints[0].y, 6300 / 74, 0.001), JSON.stringify(mfiPoints));
+var flatMfiChart = stockChartFor([10, 10, 10, 10], [{ type: "mfi", period: 3, volumeChartIndex: 1, volumeSeriesIndex: 0 }]);
+TI.apply(flatMfiChart);
+check("mfi returns 50 on flat typical price", near(flatMfiChart.options.charts[2].data[0].dataPoints[0].y, 50, 1e-9));
+
+// Supertrend independent calculation check (period 3, multiplier 2)
+var supertrendCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 11, 9, 10] },
+  { x: 2, y: [10, 12, 10, 11] },
+  { x: 3, y: [11, 13, 11, 12] },
+  { x: 4, y: [12, 12, 6, 7] },
+  { x: 5, y: [7, 17, 15, 16.5] }
+];
+var supertrendChart = { options: { data: [{ type: "candlestick", dataPoints: supertrendCandles }], indicators: [{ type: "supertrend", period: 3, multiplier: 2 }] }, render: function() {} };
+TI.apply(supertrendChart);
+var stUp = supertrendChart.options.data[1];
+var stDown = supertrendChart.options.data[2];
+check("supertrend adds two overlay line series with connectNullData false", stUp.type === "line" && stDown.type === "line" && stUp.connectNullData === false && stUp.color === "#26A69A" && stDown.color === "#EF5350");
+check("supertrend values and null break across flip", stUp.dataPoints[0].x === 2 && near(stUp.dataPoints[0].y, 7, 0.001) && stUp.dataPoints[1].x === 3 && near(stUp.dataPoints[1].y, 8, 0.001) && stUp.dataPoints[2].x === 4 && stUp.dataPoints[2].y === null && stUp.dataPoints[3].x === 5 && near(stUp.dataPoints[3].y, 44 / 9, 0.001) && stDown.dataPoints[0].x === 4 && near(stDown.dataPoints[0].y, 15, 0.001) && stDown.dataPoints[1].x === 5 && stDown.dataPoints[1].y === null, JSON.stringify(stUp.dataPoints));
+TI.apply({ options: { data: [{ type: "candlestick", dataPoints: supertrendCandles }], indicators: [{ type: "supertrend", period: 3, multiplier: 0 }] }, render: function() {} });
+check("supertrend validates positive multiplier", warnings.join("|").indexOf("multiplier must be a positive number") !== -1);
+
+// Parabolic SAR independent calculation check
+var psarCandles = [
+  { x: 0, y: [10, 11, 9, 10] },
+  { x: 1, y: [10, 12, 10, 11] },
+  { x: 2, y: [11, 13, 10.5, 12.5] },
+  { x: 3, y: [12.5, 13.5, 11.5, 13] },
+  { x: 4, y: [13, 13.2, 8.5, 9] }
+];
+var psarChart = { options: { data: [{ type: "candlestick", dataPoints: psarCandles }], indicators: [{ type: "psar", step: 0.02, max: 0.2 }] }, render: function() {} };
+TI.apply(psarChart);
+var psarSeries = psarChart.options.data[1];
+var psarPoints = psarSeries.dataPoints;
+check("psar uses scatter series with markerSize 4", psarSeries.type === "scatter" && psarSeries.markerSize === 4 && psarSeries.name === "PSAR (0.02, 0.2)");
+check("psar values, trend colors and reversal", psarPoints[0].x === 1 && near(psarPoints[0].y, 9, 0.001) && psarPoints[0].color === "#26A69A" && near(psarPoints[1].y, 9, 0.001) && near(psarPoints[2].y, 9.16, 0.001) && near(psarPoints[3].y, 13.5, 0.001) && psarPoints[3].color === "#EF5350", JSON.stringify(psarPoints));
+TI.apply({ options: { data: [{ type: "candlestick", dataPoints: psarCandles }], indicators: [{ type: "psar", step: 0.3, max: 0.2 }] }, render: function() {} });
+check("psar validates step <= max", warnings.join("|").indexOf("step and initial must not exceed max") !== -1);
 console.log(failures === 0 ? "ALL PASSED" : failures + " FAILED");
 process.exit(failures === 0 ? 0 : 1);
