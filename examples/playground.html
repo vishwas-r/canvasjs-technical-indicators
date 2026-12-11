@@ -19,6 +19,16 @@
 <script src="../src/technical-indicators-core.js"></script>
 <script src="../src/indicators/simple-moving-average.js"></script>
 <script src="../src/indicators/exponential-moving-average.js"></script>
+<script src="../src/indicators/weighted-moving-average.js"></script>
+<script src="../src/indicators/smoothed-moving-average.js"></script>
+<script src="../src/indicators/double-exponential-moving-average.js"></script>
+<script src="../src/indicators/triple-exponential-moving-average.js"></script>
+<script src="../src/indicators/hull-moving-average.js"></script>
+<script src="../src/indicators/volume-weighted-moving-average.js"></script>
+<script src="../src/indicators/arnaud-legoux-moving-average.js"></script>
+<script src="../src/indicators/kaufmans-adaptive-moving-average.js"></script>
+<script src="../src/indicators/least-squares-moving-average.js"></script>
+<script src="../src/indicators/mcginley-dynamic.js"></script>
 <script src="../src/indicators/bollinger-bands.js"></script>
 <script src="../src/indicators/keltner-channels.js"></script>
 <script src="../src/indicators/ichimoku-cloud.js"></script>
@@ -43,6 +53,16 @@ var seed = 12345;
 var indicatorChoices = [
   { label: "SMA 20", configuration: { type: "sma", period: 20 } },
   { label: "EMA 50", configuration: { type: "ema", period: 50 } },
+  { label: "WMA 20", configuration: { type: "wma", period: 20 } },
+  { label: "SMMA 14", configuration: { type: "smma", period: 14 } },
+  { label: "DEMA 20", configuration: { type: "dema", period: 20 } },
+  { label: "TEMA 20", configuration: { type: "tema", period: 20 } },
+  { label: "HMA 20", configuration: { type: "hma", period: 20 } },
+  { label: "VWMA 20", configuration: { type: "vwma", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { label: "ALMA 9", configuration: { type: "alma", period: 9, offset: 0.85, sigma: 6 } },
+  { label: "KAMA 10", configuration: { type: "kama", period: 10, fastPeriod: 2, slowPeriod: 30 } },
+  { label: "LSMA 25", configuration: { type: "lsma", period: 25, offset: 0 } },
+  { label: "McGinley 14", configuration: { type: "mcginley", period: 14 } },
   { label: "Bollinger 20, 2", configuration: { type: "bollinger", period: 20, standardDeviations: 2 } },
   { label: "Keltner 20, 2", configuration: { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2 } },
   { label: "Ichimoku 9/26/52", configuration: { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 } },

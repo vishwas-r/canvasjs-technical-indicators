@@ -188,6 +188,33 @@
       return averages;
     },
 
+    weightedMovingAverage: function(values, period) {
+      var averages = createFilledArray(values.length, null);
+      var weightDenominator = period * (period + 1) / 2;
+      var weightedSum = 0;
+      var isWindowComplete = true;
+
+      for(var i = period - 1; i < values.length; i++) {
+        weightedSum = 0;
+        isWindowComplete = true;
+
+        for(var j = 0; j < period; j++) {
+          if(isNullOrUndefined(values[i - period + 1 + j])) {
+            isWindowComplete = false;
+            break;
+          }
+
+          weightedSum += (j + 1) * values[i - period + 1 + j];
+        }
+
+        if(isWindowComplete === true) {
+          averages[i] = weightedSum / weightDenominator;
+        }
+      }
+
+      return averages;
+    },
+
     /* Seeds with the simple average of the first `period` values, then smooths. smoothingFactor 2 / (period + 1) gives an exponential moving average; 1 / period gives Wilder's smoothing. */
     exponentialSmoothing: function(values, period, smoothingFactor) {
       var smoothedValues = createFilledArray(values.length, null);
@@ -1004,6 +1031,81 @@
   };
 })(window);
 
+/* Arnaud Legoux Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "alma", period: 9, offset: 0.85, sigma: 6, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "alma",
+    name: "Arnaud Legoux Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 9, offset: 0.85, sigma: 6, source: "close" },
+    integerParameters: ["period"],
+    validate: function(parameters) {
+      if(!isFiniteNumber(parameters.offset) || parameters.offset < 0 || parameters.offset > 1) {
+        return "offset must be a number between 0 and 1";
+      }
+
+      if(!isFiniteNumber(parameters.sigma) || parameters.sigma <= 0) {
+        return "sigma must be a positive number";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var centerOffset = parameters.offset * (period - 1);
+      var width = period / parameters.sigma;
+      var weights = [];
+      var weightSum = 0;
+      var weightValue = 0;
+
+      for(var i = 0; i < period; i++) {
+        weightValue = Math.exp(-Math.pow(i - centerOffset, 2) / (2 * width * width));
+        weights.push(weightValue);
+        weightSum += weightValue;
+      }
+
+      var arnaudLegouxMovingAverage = [];
+      var weightedSum = 0;
+      var isWindowComplete = true;
+
+      for(var j = 0; j < sourceValues.length; j++) {
+        if(j < period - 1) {
+          arnaudLegouxMovingAverage.push(null);
+        } else {
+          weightedSum = 0;
+          isWindowComplete = true;
+
+          for(var k = 0; k < period; k++) {
+            if(isNullOrUndefined(sourceValues[j - period + 1 + k])) {
+              isWindowComplete = false;
+              break;
+            }
+
+            weightedSum += weights[k] * sourceValues[j - period + 1 + k];
+          }
+
+          arnaudLegouxMovingAverage.push(isWindowComplete === true ? weightedSum / weightSum : null);
+        }
+      }
+
+      return { arnaudLegouxMovingAverage: arnaudLegouxMovingAverage };
+    },
+    series: [
+      { type: "line", output: "arnaudLegouxMovingAverage", colorIndex: 0, label: function(parameters) { return "ALMA (" + parameters.period + ", " + parameters.offset + ", " + parameters.sigma + ")"; } }
+    ]
+  });
+})(window);
+
 /* Average Directional Index (Wilder). Pane. Works only in StockChart. Needs OHLC data.
  * { type: "adx", period: 14, threshold: 25, paneHeight: 120 } */
 (function(window) {
@@ -1282,6 +1384,44 @@
   });
 })(window);
 
+/* Double Exponential Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "dema", period: 20, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "dema",
+    name: "Double Exponential Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 20, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var smoothingFactor = 2 / (parameters.period + 1);
+      var firstEma = calculations.exponentialSmoothing(calculations.extractValues(candles, parameters.source), parameters.period, smoothingFactor);
+      var secondEma = calculations.exponentialSmoothing(firstEma, parameters.period, smoothingFactor);
+      var doubleExponentialMovingAverage = [];
+
+      for(var i = 0; i < firstEma.length; i++) {
+        if(isNullOrUndefined(firstEma[i]) || isNullOrUndefined(secondEma[i])) {
+          doubleExponentialMovingAverage.push(null);
+        } else {
+          doubleExponentialMovingAverage.push(2 * firstEma[i] - secondEma[i]);
+        }
+      }
+
+      return { doubleExponentialMovingAverage: doubleExponentialMovingAverage };
+    },
+    series: [
+      { type: "line", output: "doubleExponentialMovingAverage", colorIndex: 0, label: function(parameters) { return "DEMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
 /* Exponential Moving Average. Overlay. Works in Chart and StockChart.
  * { type: "ema", period: 20, source: "close" } */
 (function(window) {
@@ -1304,6 +1444,46 @@
     },
     series: [
       { type: "line", output: "average", colorIndex: 0, label: function(parameters) { return "EMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
+/* Hull Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "hma", period: 20, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "hma",
+    name: "Hull Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 20, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var halfPeriod = Math.max(1, Math.floor(parameters.period / 2));
+      var sqrtPeriod = Math.max(1, Math.floor(Math.sqrt(parameters.period)));
+      var halfWeighted = calculations.weightedMovingAverage(sourceValues, halfPeriod);
+      var fullWeighted = calculations.weightedMovingAverage(sourceValues, parameters.period);
+      var differenceSeries = [];
+
+      for(var i = 0; i < sourceValues.length; i++) {
+        if(isNullOrUndefined(halfWeighted[i]) || isNullOrUndefined(fullWeighted[i])) {
+          differenceSeries.push(null);
+        } else {
+          differenceSeries.push(2 * halfWeighted[i] - fullWeighted[i]);
+        }
+      }
+
+      return { hullMovingAverage: calculations.weightedMovingAverage(differenceSeries, sqrtPeriod) };
+    },
+    series: [
+      { type: "line", output: "hullMovingAverage", colorIndex: 0, label: function(parameters) { return "HMA (" + parameters.period + ")"; } }
     ]
   });
 })(window);
@@ -1410,6 +1590,69 @@
   });
 })(window);
 
+/* Kaufman's Adaptive Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "kama", period: 10, fastPeriod: 2, slowPeriod: 30, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+
+  window.TechnicalIndicators.register({
+    type: "kama",
+    name: "Kaufman's Adaptive Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 10, fastPeriod: 2, slowPeriod: 30, source: "close" },
+    integerParameters: ["period", "fastPeriod", "slowPeriod"],
+    validate: function(parameters) {
+      if(parameters.fastPeriod >= parameters.slowPeriod) {
+        return "fastPeriod must be smaller than slowPeriod";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var fastConstant = 2 / (parameters.fastPeriod + 1);
+      var slowConstant = 2 / (parameters.slowPeriod + 1);
+      var adaptiveMovingAverage = [];
+      var volatility = 0;
+      var direction = 0;
+      var efficiencyRatio = 0;
+      var smoothingConstant = 0;
+      var currentKama = null;
+
+      for(var i = 0; i < sourceValues.length; i++) {
+        if(i < period - 1) {
+          adaptiveMovingAverage.push(null);
+        } else if(i === period - 1) {
+          currentKama = sourceValues[i];
+          adaptiveMovingAverage.push(currentKama);
+        } else {
+          direction = Math.abs(sourceValues[i] - sourceValues[i - period]);
+          volatility = 0;
+
+          for(var j = i - period + 1; j <= i; j++) {
+            volatility += Math.abs(sourceValues[j] - sourceValues[j - 1]);
+          }
+
+          efficiencyRatio = (volatility === 0) ? 0 : direction / volatility;
+          smoothingConstant = Math.pow(efficiencyRatio * (fastConstant - slowConstant) + slowConstant, 2);
+          currentKama = currentKama + smoothingConstant * (sourceValues[i] - currentKama);
+          adaptiveMovingAverage.push(currentKama);
+        }
+      }
+
+      return { kaufmansAdaptiveMovingAverage: adaptiveMovingAverage };
+    },
+    series: [
+      { type: "line", output: "kaufmansAdaptiveMovingAverage", colorIndex: 0, label: function(parameters) { return "KAMA (" + parameters.period + ", " + parameters.fastPeriod + ", " + parameters.slowPeriod + ")"; } }
+    ]
+  });
+})(window);
+
 /* Keltner Channels. Overlay. Works in Chart and StockChart. Needs OHLC data.
  * { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2, source: "close" } */
 (function(window) {
@@ -1456,6 +1699,139 @@
     series: [
       { type: "rangeArea", outputs: ["upperBand", "lowerBand"], colorIndex: 0, label: function(parameters) { return "Keltner (" + parameters.period + ", " + parameters.multiplier + ", " + parameters.atrPeriod + ")"; } },
       { type: "line", output: "middleBand", colorIndex: 0, label: "Keltner Middle", seriesOptions: { lineThickness: 1, lineDashType: "dash" } }
+    ]
+  });
+})(window);
+
+/* Least Squares Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "lsma", period: 25, offset: 0, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "lsma",
+    name: "Least Squares Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 25, offset: 0, source: "close" },
+    integerParameters: ["period"],
+    validate: function(parameters) {
+      if(!isFiniteNumber(parameters.offset) || Math.floor(parameters.offset) !== parameters.offset) {
+        return "offset must be a whole number";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var meanX = (period - 1) / 2;
+      var varianceSumX = period * (period * period - 1) / 12;
+      var evaluationX = period - 1 - parameters.offset;
+      var leastSquaresMovingAverage = [];
+      var sumY = 0;
+      var sumXY = 0;
+      var meanY = 0;
+      var slope = 0;
+      var intercept = 0;
+      var isWindowComplete = true;
+
+      for(var i = 0; i < sourceValues.length; i++) {
+        if(i < period - 1) {
+          leastSquaresMovingAverage.push(null);
+        } else {
+          sumY = 0;
+          sumXY = 0;
+          isWindowComplete = true;
+
+          for(var j = 0; j < period; j++) {
+            if(isNullOrUndefined(sourceValues[i - period + 1 + j])) {
+              isWindowComplete = false;
+              break;
+            }
+
+            sumY += sourceValues[i - period + 1 + j];
+            sumXY += j * sourceValues[i - period + 1 + j];
+          }
+
+          if(isWindowComplete === false) {
+            leastSquaresMovingAverage.push(null);
+          } else if(period === 1) {
+            leastSquaresMovingAverage.push(sumY);
+          } else {
+            meanY = sumY / period;
+            slope = (sumXY - period * meanX * meanY) / varianceSumX;
+            intercept = meanY - slope * meanX;
+            leastSquaresMovingAverage.push(intercept + slope * evaluationX);
+          }
+        }
+      }
+
+      return { leastSquaresMovingAverage: leastSquaresMovingAverage };
+    },
+    series: [
+      { type: "line", output: "leastSquaresMovingAverage", colorIndex: 0, label: function(parameters) { return "LSMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
+/* McGinley Dynamic. Overlay. Works in Chart and StockChart.
+ * { type: "mcginley", period: 14, factor: 0.6, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+  var isFiniteNumber = window.TechnicalIndicators.isFiniteNumber;
+
+  window.TechnicalIndicators.register({
+    type: "mcginley",
+    name: "McGinley Dynamic",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 14, factor: 0.6, source: "close" },
+    integerParameters: ["period"],
+    validate: function(parameters) {
+      if(!isFiniteNumber(parameters.factor) || parameters.factor <= 0) {
+        return "factor must be a positive number";
+      }
+
+      return null;
+    },
+    calculate: function(candles, parameters) {
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var mcGinleyDynamic = [];
+      var previousValue = null;
+      var ratio = 0;
+      var denominator = 0;
+
+      for(var i = 0; i < sourceValues.length; i++) {
+        if(isNullOrUndefined(sourceValues[i])) {
+          mcGinleyDynamic.push(null);
+        } else if(isNullOrUndefined(previousValue)) {
+          previousValue = sourceValues[i];
+          mcGinleyDynamic.push(previousValue);
+        } else if(previousValue === 0 || sourceValues[i] <= 0) {
+          previousValue = sourceValues[i];
+          mcGinleyDynamic.push(previousValue);
+        } else {
+          ratio = sourceValues[i] / previousValue;
+          denominator = parameters.factor * parameters.period * Math.pow(ratio, 4);
+          previousValue = (denominator === 0 || !isFiniteNumber(denominator)) ? previousValue : previousValue + (sourceValues[i] - previousValue) / denominator;
+          mcGinleyDynamic.push(previousValue);
+        }
+      }
+
+      return { mcGinleyDynamic: mcGinleyDynamic };
+    },
+    series: [
+      { type: "line", output: "mcGinleyDynamic", colorIndex: 0, label: function(parameters) { return "McGinley (" + parameters.period + ")"; } }
     ]
   });
 })(window);
@@ -1801,6 +2177,30 @@
   });
 })(window);
 
+/* Smoothed Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "smma", period: 14, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+
+  window.TechnicalIndicators.register({
+    type: "smma",
+    name: "Smoothed Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 14, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      return { smoothedMovingAverage: calculations.exponentialSmoothing(calculations.extractValues(candles, parameters.source), parameters.period, 1 / parameters.period) };
+    },
+    series: [
+      { type: "line", output: "smoothedMovingAverage", colorIndex: 0, label: function(parameters) { return "SMMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
 /* Stochastic Oscillator. Pane. Works only in StockChart. Needs OHLC data.
  * { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3, overbought: 80, oversold: 20, paneHeight: 120 }
  * smoothing: 1 gives the fast stochastic; 3 gives the common slow stochastic. */
@@ -1997,6 +2397,45 @@
   });
 })(window);
 
+/* Triple Exponential Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "tema", period: 20, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+  var isNullOrUndefined = window.TechnicalIndicators.isNullOrUndefined;
+
+  window.TechnicalIndicators.register({
+    type: "tema",
+    name: "Triple Exponential Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 20, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var smoothingFactor = 2 / (parameters.period + 1);
+      var firstEma = calculations.exponentialSmoothing(calculations.extractValues(candles, parameters.source), parameters.period, smoothingFactor);
+      var secondEma = calculations.exponentialSmoothing(firstEma, parameters.period, smoothingFactor);
+      var thirdEma = calculations.exponentialSmoothing(secondEma, parameters.period, smoothingFactor);
+      var tripleExponentialMovingAverage = [];
+
+      for(var i = 0; i < firstEma.length; i++) {
+        if(isNullOrUndefined(firstEma[i]) || isNullOrUndefined(secondEma[i]) || isNullOrUndefined(thirdEma[i])) {
+          tripleExponentialMovingAverage.push(null);
+        } else {
+          tripleExponentialMovingAverage.push(3 * firstEma[i] - 3 * secondEma[i] + thirdEma[i]);
+        }
+      }
+
+      return { tripleExponentialMovingAverage: tripleExponentialMovingAverage };
+    },
+    series: [
+      { type: "line", output: "tripleExponentialMovingAverage", colorIndex: 0, label: function(parameters) { return "TEMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
 /* Volume Weighted Average Price. Overlay. Works in Chart and StockChart. Needs OHLC data and volume.
  * { type: "vwap", reset: "day" }   reset: "day" restarts every day (intraday bars), "none" runs over the whole series.
  * Volume comes from a volume property on each data point, or from volumeSeriesIndex (plus volumeChartIndex in a StockChart). */
@@ -2043,6 +2482,79 @@
     },
     series: [
       { type: "line", output: "weightedAveragePrice", colorIndex: 0, label: "VWAP" }
+    ]
+  });
+})(window);
+
+/* Volume-Weighted Moving Average. Overlay. Works in Chart and StockChart. Needs volume.
+ * { type: "vwma", period: 20, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+
+  window.TechnicalIndicators.register({
+    type: "vwma",
+    name: "Volume-Weighted Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: true,
+    defaults: { period: 20, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      var period = parameters.period;
+      var sourceValues = calculations.extractValues(candles, parameters.source);
+      var simpleAverages = calculations.simpleMovingAverage(sourceValues, period);
+      var weightedValues = [];
+      var volumeWeightedMovingAverage = [];
+      var priceVolumeSum = 0;
+      var volumeSum = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        weightedValues.push(sourceValues[i] * candles[i].volume);
+        priceVolumeSum += weightedValues[i];
+        volumeSum += candles[i].volume;
+
+        if(i >= period) {
+          priceVolumeSum -= weightedValues[i - period];
+          volumeSum -= candles[i - period].volume;
+        }
+
+        if(i < period - 1) {
+          volumeWeightedMovingAverage.push(null);
+        } else {
+          volumeWeightedMovingAverage.push(volumeSum === 0 ? simpleAverages[i] : priceVolumeSum / volumeSum);
+        }
+      }
+
+      return { volumeWeightedMovingAverage: volumeWeightedMovingAverage };
+    },
+    series: [
+      { type: "line", output: "volumeWeightedMovingAverage", colorIndex: 0, label: function(parameters) { return "VWMA (" + parameters.period + ")"; } }
+    ]
+  });
+})(window);
+
+/* Weighted Moving Average. Overlay. Works in Chart and StockChart.
+ * { type: "wma", period: 20, source: "close" } */
+(function(window) {
+  "use strict";
+
+  var calculations = window.TechnicalIndicators.calculations;
+
+  window.TechnicalIndicators.register({
+    type: "wma",
+    name: "Weighted Moving Average",
+    placement: "overlay",
+    requiresOhlc: false,
+    requiresVolume: false,
+    defaults: { period: 20, source: "close" },
+    integerParameters: ["period"],
+    calculate: function(candles, parameters) {
+      return { weightedMovingAverage: calculations.weightedMovingAverage(calculations.extractValues(candles, parameters.source), parameters.period) };
+    },
+    series: [
+      { type: "line", output: "weightedMovingAverage", colorIndex: 0, label: function(parameters) { return "WMA (" + parameters.period + ")"; } }
     ]
   });
 })(window);

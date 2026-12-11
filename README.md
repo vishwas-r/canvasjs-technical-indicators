@@ -1,6 +1,6 @@
 # CanvasJS Technical Indicators
 
-Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Nineteen indicators, one small file each, plain ES5, no dependencies.
+Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Twenty-nine indicators, one small file each, plain ES5, no dependencies.
 
 ![Playground: SMA and Bollinger Bands on the price chart, RSI and MACD in their own panes](docs/images/playground.png)
 
@@ -84,6 +84,16 @@ Defaults are in brackets. `source` is `"open"`, `"high"`, `"low"` or `"close"`.
 |---|---|---|---|
 | `sma` | `simple-moving-average.js` | overlay | `period` (20), `source` ("close") |
 | `ema` | `exponential-moving-average.js` | overlay | `period` (20), `source` |
+| `wma` | `weighted-moving-average.js` | overlay | `period` (20), `source` |
+| `smma` | `smoothed-moving-average.js` | overlay | `period` (14), `source` |
+| `dema` | `double-exponential-moving-average.js` | overlay | `period` (20), `source` |
+| `tema` | `triple-exponential-moving-average.js` | overlay | `period` (20), `source` |
+| `hma` | `hull-moving-average.js` | overlay | `period` (20), `source` |
+| `vwma` | `volume-weighted-moving-average.js` | overlay | `period` (20), `source`. Needs volume |
+| `alma` | `arnaud-legoux-moving-average.js` | overlay | `period` (9), `offset` (0.85), `sigma` (6), `source` |
+| `kama` | `kaufmans-adaptive-moving-average.js` | overlay | `period` (10), `fastPeriod` (2), `slowPeriod` (30), `source` |
+| `lsma` | `least-squares-moving-average.js` | overlay | `period` (25), `offset` (0), `source` |
+| `mcginley` | `mcginley-dynamic.js` | overlay | `period` (14), `factor` (0.6), `source` |
 | `bollinger` | `bollinger-bands.js` | overlay | `period` (20), `standardDeviations` (2), `source` |
 | `keltner` | `keltner-channels.js` | overlay | `period` (20), `atrPeriod` (10), `multiplier` (2), `source`. Needs OHLC |
 | `ichimoku` | `ichimoku-cloud.js` | overlay | `conversionPeriod` (9), `basePeriod` (26), `spanBPeriod` (52), `displacement` (26), `positiveColor`, `negativeColor`. Needs OHLC |
@@ -143,7 +153,7 @@ TechnicalIndicators.register({
 });
 ```
 
-Optional members: `validate(parameters)` (return a message to reject the options), `paneOptions(parameters)` (CanvasJS options for the pane's chart). Shared math lives in `TechnicalIndicators.calculations`: `simpleMovingAverage`, `exponentialSmoothing` (EMA and Wilder smoothing), `standardDeviation`, `rollingExtreme`, `trueRange`, `subtract`, `extractValues`.
+Optional members: `validate(parameters)` (return a message to reject the options), `paneOptions(parameters)` (CanvasJS options for the pane's chart). Shared math lives in `TechnicalIndicators.calculations`: `simpleMovingAverage`, `weightedMovingAverage`, `exponentialSmoothing` (EMA and Wilder smoothing), `standardDeviation`, `rollingExtreme`, `trueRange`, `relativeStrengthIndex`, `subtract`, `extractValues`.
 
 ## Accuracy
 

@@ -187,6 +187,33 @@
       return averages;
     },
 
+    weightedMovingAverage: function(values, period) {
+      var averages = createFilledArray(values.length, null);
+      var weightDenominator = period * (period + 1) / 2;
+      var weightedSum = 0;
+      var isWindowComplete = true;
+
+      for(var i = period - 1; i < values.length; i++) {
+        weightedSum = 0;
+        isWindowComplete = true;
+
+        for(var j = 0; j < period; j++) {
+          if(isNullOrUndefined(values[i - period + 1 + j])) {
+            isWindowComplete = false;
+            break;
+          }
+
+          weightedSum += (j + 1) * values[i - period + 1 + j];
+        }
+
+        if(isWindowComplete === true) {
+          averages[i] = weightedSum / weightDenominator;
+        }
+      }
+
+      return averages;
+    },
+
     /* Seeds with the simple average of the first `period` values, then smooths. smoothingFactor 2 / (period + 1) gives an exponential moving average; 1 / period gives Wilder's smoothing. */
     exponentialSmoothing: function(values, period, smoothingFactor) {
       var smoothedValues = createFilledArray(values.length, null);

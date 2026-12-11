@@ -37,6 +37,16 @@
   <script type="text/javascript" src="../src/technical-indicators-core.js"></script>
   <script type="text/javascript" src="../src/indicators/simple-moving-average.js"></script>
   <script type="text/javascript" src="../src/indicators/exponential-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/weighted-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/smoothed-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/double-exponential-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/triple-exponential-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/hull-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/volume-weighted-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/arnaud-legoux-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/kaufmans-adaptive-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/least-squares-moving-average.js"></script>
+  <script type="text/javascript" src="../src/indicators/mcginley-dynamic.js"></script>
   <script type="text/javascript" src="../src/indicators/bollinger-bands.js"></script>
   <script type="text/javascript" src="../src/indicators/keltner-channels.js"></script>
   <script type="text/javascript" src="../src/indicators/ichimoku-cloud.js"></script>
@@ -116,6 +126,8 @@
         indicators: [
           { type: "sma", period: 20 },
           { type: "ema", period: 50, color: "#FF6D00" },
+          { type: "hma", period: 20, color: "#EC407A" },
+          { type: "kama", period: 10, color: "#5C6BC0" },
           { type: "bollinger", period: 20, standardDeviations: 2, color: "#8E24AA" },
           { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2, color: "#00ACC1" },
           { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 },

@@ -20,7 +20,7 @@ var failures = 0;
 function check(name, condition, detail) { if (!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
 function near(actual, expected, tolerance) { return Math.abs(actual - expected) <= (tolerance || 0.01); }
 
-check("registered 19 types", TI.getRegisteredTypes().length === 19, TI.getRegisteredTypes().join(","));
+check("registered 29 types", TI.getRegisteredTypes().length === 29, TI.getRegisteredTypes().join(","));
 
 var calc = TI.calculations;
 var sma = calc.simpleMovingAverage([1, 2, 3, 4, 5], 3);
@@ -301,5 +301,51 @@ var dateIchimokuChart = { options: { data: [{ type: "candlestick", dataPoints: d
 TI.apply(dateIchimokuChart);
 var dateSpanBPoints = dateIchimokuChart.options.data[7].dataPoints;
 check("ichimoku projects Date x forward cleanly", Object.prototype.toString.call(dateSpanBPoints[0].x) === "[object Date]" && dateSpanBPoints[0].x.getDate() === 6);
+
+// Moving averages suite (WMA, SMMA, DEMA, TEMA, HMA, VWMA, ALMA, KAMA, LSMA, McGinley)
+var wmaChart = { options: { data: [{ type: "line", dataPoints: [10, 11, 12, 14].map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "wma", period: 3 }] }, render: function() {} };
+TI.apply(wmaChart);
+var wmaPoints = wmaChart.options.data[1].dataPoints;
+check("wma matches weighted average", wmaPoints[0].x === 2 && near(wmaPoints[0].y, 34 / 3, 0.001) && near(wmaPoints[1].y, 77 / 6, 0.001), JSON.stringify(wmaPoints));
+
+var smmaChart = { options: { data: [{ type: "line", dataPoints: [10, 12, 14, 17].map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "smma", period: 3 }] }, render: function() {} };
+TI.apply(smmaChart);
+var smmaPoints = smmaChart.options.data[1].dataPoints;
+check("smma matches Wilder smoothed moving average", smmaPoints[0].x === 2 && near(smmaPoints[0].y, 12, 0.001) && near(smmaPoints[1].y, 41 / 3, 0.001), JSON.stringify(smmaPoints));
+
+var rampPoints = [10, 12, 14, 16, 18].map(function(v, idx) { return { x: idx, y: v }; });
+var demaTemaHmaChart = { options: { data: [{ type: "line", dataPoints: rampPoints }], indicators: [{ type: "dema", period: 2 }, { type: "tema", period: 2 }, { type: "hma", period: 4 }] }, render: function() {} };
+TI.apply(demaTemaHmaChart);
+check("dema zero lag on linear ramp", demaTemaHmaChart.options.data[1].dataPoints[0].x === 2 && near(demaTemaHmaChart.options.data[1].dataPoints[0].y, 14, 0.001) && near(demaTemaHmaChart.options.data[1].dataPoints[1].y, 16, 0.001));
+check("tema zero lag on linear ramp", demaTemaHmaChart.options.data[2].dataPoints[0].x === 3 && near(demaTemaHmaChart.options.data[2].dataPoints[0].y, 16, 0.001) && near(demaTemaHmaChart.options.data[2].dataPoints[1].y, 18, 0.001));
+check("hma zero lag on linear ramp", demaTemaHmaChart.options.data[3].dataPoints[0].x === 4 && near(demaTemaHmaChart.options.data[3].dataPoints[0].y, 18, 0.001));
+
+var vwmaChart = { options: { data: [{ type: "line", dataPoints: [{ x: 0, y: 10, volume: 100 }, { x: 1, y: 20, volume: 300 }] }], indicators: [{ type: "vwma", period: 2 }] }, render: function() {} };
+TI.apply(vwmaChart);
+check("vwma weights prices by volume", vwmaChart.options.data[1].dataPoints[0].x === 1 && near(vwmaChart.options.data[1].dataPoints[0].y, 17.5, 0.001));
+
+var almaChart = { options: { data: [{ type: "line", dataPoints: [10, 20, 10].map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "alma", period: 3, offset: 0.5, sigma: 6 }] }, render: function() {} };
+TI.apply(almaChart);
+var w0 = Math.exp(-2);
+check("alma symmetric gaussian weights", almaChart.options.data[1].dataPoints[0].x === 2 && near(almaChart.options.data[1].dataPoints[0].y, (20 + 20 * w0) / (1 + 2 * w0), 0.001));
+TI.apply({ options: { data: [{ type: "line", dataPoints: rampPoints }], indicators: [{ type: "alma", offset: 1.5 }] }, render: function() {} });
+check("alma validates offset between 0 and 1", warnings.join("|").indexOf("offset must be a number between 0 and 1") !== -1);
+
+var kamaChart = { options: { data: [{ type: "line", dataPoints: [10, 11, 12, 14].map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "kama", period: 2, fastPeriod: 2, slowPeriod: 30 }] }, render: function() {} };
+TI.apply(kamaChart);
+var kamaPoints = kamaChart.options.data[1].dataPoints;
+check("kama adjusts smoothing with efficiency ratio", kamaPoints[0].x === 1 && near(kamaPoints[0].y, 11, 0.001) && near(kamaPoints[1].y, 103 / 9, 0.001) && near(kamaPoints[2].y, 103 / 9 + (4 / 9) * (14 - 103 / 9), 0.001), JSON.stringify(kamaPoints));
+TI.apply({ options: { data: [{ type: "line", dataPoints: rampPoints }], indicators: [{ type: "kama", fastPeriod: 30, slowPeriod: 10 }] }, render: function() {} });
+check("kama validates fastPeriod < slowPeriod", warnings.join("|").indexOf("fastPeriod must be smaller than slowPeriod") !== -1);
+
+var lsmaChart = { options: { data: [{ type: "line", dataPoints: [10, 12, 11].map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "lsma", period: 3, offset: 0 }, { type: "lsma", period: 3, offset: -1 }] }, render: function() {} };
+TI.apply(lsmaChart);
+check("lsma regression endpoint and forward offset", lsmaChart.options.data[1].dataPoints[0].x === 2 && near(lsmaChart.options.data[1].dataPoints[0].y, 11.5, 0.001) && near(lsmaChart.options.data[2].dataPoints[0].y, 12, 0.001));
+
+var mcginleyChart = { options: { data: [{ type: "line", dataPoints: [{ x: 0, y: 100 }, { x: 1, y: 110 }] }], indicators: [{ type: "mcginley", period: 10, factor: 0.6 }] }, render: function() {} };
+TI.apply(mcginleyChart);
+check("mcginley dynamic recursive step", mcginleyChart.options.data[1].dataPoints[0].y === 100 && near(mcginleyChart.options.data[1].dataPoints[1].y, 100 + 10 / (6 * Math.pow(1.1, 4)), 0.001));
+TI.apply({ options: { data: [{ type: "line", dataPoints: rampPoints }], indicators: [{ type: "mcginley", factor: 0 }] }, render: function() {} });
+check("mcginley validates positive factor", warnings.join("|").indexOf("factor must be a positive number") !== -1);
 console.log(failures === 0 ? "ALL PASSED" : failures + " FAILED");
 process.exit(failures === 0 ? 0 : 1);
