@@ -5,15 +5,85 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CanvasJS Technical Indicators: playground</title>
 <style>
-  body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2933; background: #f5f7fa; }
-  h1 { margin: 0 0 4px; font-size: 20px; }
-  p { margin: 0 0 16px; color: #52606d; }
-  #toolbar { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 16px; }
-  .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .group-title { margin-right: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #7b8794; }
-  button { padding: 4px 12px; border: 1px solid #cbd2d9; border-radius: 999px; background: #fff; color: #3e4c59; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  button.active { border-color: #2962ff; background: #e8efff; color: #2962ff; }
-  #chartContainer { background: #fff; border: 1px solid #e4e7eb; border-radius: 8px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #131722; background: #f3f5f8; }
+
+  /* Top Terminal Bar */
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 18px; background: #ffffff; border-bottom: 1px solid #e0e3eb; }
+  .brand { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid #e0e3eb; }
+  .symbol-pill { font-size: 13px; font-weight: 700; letter-spacing: 0.01em; color: #131722; }
+  .timeframe-pill { padding: 2px 7px; border-radius: 4px; background: #f0f3fa; color: #5d606b; font-size: 11px; font-weight: 600; }
+
+  .indicators-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #d1d4dc; border-radius: 6px; background: #ffffff; color: #131722; font: inherit; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  .indicators-btn:hover { background: #f0f3fa; border-color: #2962ff; color: #2962ff; }
+  .indicators-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #2962ff; color: #ffffff; font-size: 11px; font-weight: 700; }
+  .indicators-count.empty { background: #e0e3eb; color: #5d606b; }
+
+  .active-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1; min-width: 200px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 10px; border: 1px solid #d8e2ff; border-radius: 999px; background: #f0f5ff; color: #1e40af; font-size: 12px; font-weight: 600; }
+  .chip-kind { font-size: 10px; font-weight: 600; text-transform: uppercase; color: #5d606b; }
+  .chip-remove { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #4a5568; font-size: 13px; line-height: 1; cursor: pointer; }
+  .chip-remove:hover { background: #dbe5ff; color: #1e3a8a; }
+  .clear-btn { padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #787b86; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .clear-btn:hover { color: #d32f2f; background: #fef2f2; }
+  .hint-text { color: #787b86; font-size: 12px; }
+
+  /* Chart Workspace */
+  .workspace { padding: 14px 18px 24px; }
+  #chartContainer { width: 100%; background: #ffffff; border: 1px solid #e0e3eb; border-radius: 8px; overflow: hidden; }
+
+  /* Indicator Picker Modal */
+  .modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(19, 23, 34, 0.48); }
+  .modal-backdrop.open { display: flex; }
+  .modal-dialog { width: 100%; max-width: 820px; height: 580px; max-height: 86vh; display: flex; flex-direction: column; background: #ffffff; border-radius: 10px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); overflow: hidden; }
+
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #e0e3eb; }
+  .modal-title { margin: 0; font-size: 18px; font-weight: 600; color: #131722; }
+  .modal-close { width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #787b86; font-size: 22px; line-height: 1; cursor: pointer; }
+  .modal-close:hover { background: #f0f3fa; color: #131722; }
+
+  .modal-search-wrap { position: relative; padding: 10px 20px; border-bottom: 1px solid #e0e3eb; }
+  .modal-search-icon { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); color: #787b86; pointer-events: none; }
+  .modal-search { width: 100%; padding: 8px 34px 8px 34px; border: 1px solid transparent; border-radius: 6px; background: #f8f9fd; color: #131722; font: inherit; font-size: 14px; outline: none; }
+  .modal-search:focus { background: #ffffff; border-color: #2962ff; }
+  .modal-search-clear { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); display: none; width: 22px; height: 22px; border: 0; border-radius: 50%; background: #e0e3eb; color: #434651; font-size: 14px; line-height: 1; cursor: pointer; }
+  .modal-search-clear.visible { display: inline-flex; align-items: center; justify-content: center; }
+
+  .modal-body { display: flex; flex: 1; min-height: 0; }
+  .modal-sidebar { width: 210px; padding: 12px 10px; border-right: 1px solid #e0e3eb; overflow-y: auto; background: #fafbfd; }
+  .sidebar-label { padding: 8px 12px 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #878b99; }
+  .cat-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 12px; margin-bottom: 2px; border: 0; border-radius: 6px; background: transparent; color: #131722; font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+  .cat-btn:hover { background: #eef1f7; }
+  .cat-btn.active { background: #e8efff; color: #2962ff; font-weight: 600; }
+  .cat-count { font-size: 11px; color: #787b86; }
+  .cat-btn.active .cat-count { color: #2962ff; }
+
+  .modal-list-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .list-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #878b99; }
+  .indicator-list { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
+  .indicator-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 6px; cursor: pointer; transition: background 0.1s; }
+  .indicator-row:hover { background: #f0f3fa; }
+  .indicator-row.selected { background: #eef4ff; }
+
+  .row-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .star-btn { padding: 2px 4px; border: 0; background: transparent; color: #b2b5be; font-size: 15px; line-height: 1; cursor: pointer; }
+  .star-btn:hover, .star-btn.starred { color: #f59e0b; }
+  .row-name { font-size: 13.5px; font-weight: 500; color: #131722; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-type { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #787b86; background: #f0f3fa; padding: 1px 6px; border-radius: 4px; }
+
+  .row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .placement-badge { padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .placement-overlay { background: #ecfdf5; color: #047857; }
+  .placement-pane { background: #eff6ff; color: #1d4ed8; }
+  .status-pill { min-width: 58px; text-align: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #2962ff; background: #dce7ff; display: none; }
+  .indicator-row.selected .status-pill { display: inline-block; }
+
+  .empty-state { padding: 48px 20px; text-align: center; color: #787b86; font-size: 13px; }
+
+  @media (max-width: 680px) {
+    .modal-sidebar { width: 145px; }
+    .row-type { display: none; }
+  }
 </style>
 <script src="https://cdn.canvasjs.com/canvasjs.stock.min.js"></script>
 <script src="../src/technical-indicators-core.js"></script>
@@ -31,57 +101,135 @@
 <script src="../src/indicators/mcginley-dynamic.js"></script>
 <script src="../src/indicators/bollinger-bands.js"></script>
 <script src="../src/indicators/keltner-channels.js"></script>
+<script src="../src/indicators/donchian-channels.js"></script>
+<script src="../src/indicators/envelope.js"></script>
 <script src="../src/indicators/ichimoku-cloud.js"></script>
+<script src="../src/indicators/williams-alligator.js"></script>
 <script src="../src/indicators/volume-weighted-average-price.js"></script>
 <script src="../src/indicators/supertrend.js"></script>
 <script src="../src/indicators/parabolic-sar.js"></script>
+<script src="../src/indicators/chandelier-exit.js"></script>
+<script src="../src/indicators/chande-kroll-stop.js"></script>
+<script src="../src/indicators/volatility-stop.js"></script>
+<script src="../src/indicators/moving-average-crossover.js"></script>
+<script src="../src/indicators/median.js"></script>
 <script src="../src/indicators/relative-strength-index.js"></script>
 <script src="../src/indicators/stochastic-rsi.js"></script>
 <script src="../src/indicators/moving-average-convergence-divergence.js"></script>
 <script src="../src/indicators/stochastic-oscillator.js"></script>
 <script src="../src/indicators/williams-percent-range.js"></script>
+<script src="../src/indicators/rate-of-change.js"></script>
+<script src="../src/indicators/momentum.js"></script>
+<script src="../src/indicators/aroon.js"></script>
+<script src="../src/indicators/aroon-oscillator.js"></script>
+<script src="../src/indicators/awesome-oscillator.js"></script>
+<script src="../src/indicators/trix.js"></script>
+<script src="../src/indicators/true-strength-index.js"></script>
+<script src="../src/indicators/ultimate-oscillator.js"></script>
+<script src="../src/indicators/chande-momentum-oscillator.js"></script>
+<script src="../src/indicators/vortex-indicator.js"></script>
 <script src="../src/indicators/average-true-range.js"></script>
 <script src="../src/indicators/average-directional-index.js"></script>
+<script src="../src/indicators/choppiness-index.js"></script>
+<script src="../src/indicators/bollinger-bands-percent-b.js"></script>
+<script src="../src/indicators/bollinger-bandwidth.js"></script>
 <script src="../src/indicators/commodity-channel-index.js"></script>
 <script src="../src/indicators/money-flow-index.js"></script>
 <script src="../src/indicators/chaikin-money-flow.js"></script>
+<script src="../src/indicators/accumulation-distribution.js"></script>
+<script src="../src/indicators/chaikin-oscillator.js"></script>
+<script src="../src/indicators/elders-force-index.js"></script>
+<script src="../src/indicators/ease-of-movement.js"></script>
 <script src="../src/indicators/on-balance-volume.js"></script>
 <script type="text/javascript">
 var baseChartHeight = 560;
-var heightPerPane = 150;
+var heightPerPane = 130;
+var chromeHeight = 110;
 var seed = 12345;
-var indicatorChoices = [
-  { label: "SMA 20", configuration: { type: "sma", period: 20 } },
-  { label: "EMA 50", configuration: { type: "ema", period: 50 } },
-  { label: "WMA 20", configuration: { type: "wma", period: 20 } },
-  { label: "SMMA 14", configuration: { type: "smma", period: 14 } },
-  { label: "DEMA 20", configuration: { type: "dema", period: 20 } },
-  { label: "TEMA 20", configuration: { type: "tema", period: 20 } },
-  { label: "HMA 20", configuration: { type: "hma", period: 20 } },
-  { label: "VWMA 20", configuration: { type: "vwma", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
-  { label: "ALMA 9", configuration: { type: "alma", period: 9, offset: 0.85, sigma: 6 } },
-  { label: "KAMA 10", configuration: { type: "kama", period: 10, fastPeriod: 2, slowPeriod: 30 } },
-  { label: "LSMA 25", configuration: { type: "lsma", period: 25, offset: 0 } },
-  { label: "McGinley 14", configuration: { type: "mcginley", period: 14 } },
-  { label: "Bollinger 20, 2", configuration: { type: "bollinger", period: 20, standardDeviations: 2 } },
-  { label: "Keltner 20, 2", configuration: { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2 } },
-  { label: "Ichimoku 9/26/52", configuration: { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 } },
-  { label: "VWAP", configuration: { type: "vwap", reset: "none", volumeChartIndex: 1, volumeSeriesIndex: 0 } },
-  { label: "Supertrend 10, 3", configuration: { type: "supertrend", period: 10, multiplier: 3 } },
-  { label: "PSAR 0.02/0.2", configuration: { type: "psar", step: 0.02, max: 0.2 } },
-  { label: "RSI 14", configuration: { type: "rsi", period: 14 } },
-  { label: "Stoch RSI 14", configuration: { type: "stochrsi", rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3 } },
-  { label: "MACD 12/26/9", configuration: { type: "macd", fast: 12, slow: 26, signal: 9 } },
-  { label: "Stochastic 14/3/3", configuration: { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3 } },
-  { label: "Williams %R 14", configuration: { type: "williamsr", period: 14 } },
-  { label: "ATR 14", configuration: { type: "atr", period: 14 } },
-  { label: "ADX 14", configuration: { type: "adx", period: 14 } },
-  { label: "CCI 20", configuration: { type: "cci", period: 20 } },
-  { label: "MFI 14", configuration: { type: "mfi", period: 14, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
-  { label: "CMF 20", configuration: { type: "cmf", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
-  { label: "OBV", configuration: { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0 } }
+
+var indicatorCatalog = [
+  { id: "ad", label: "Accumulation / Distribution", category: "volume", configuration: { type: "ad", volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "alma", label: "Arnaud Legoux Moving Average (9, 0.85, 6)", category: "averages", configuration: { type: "alma", period: 9, offset: 0.85, sigma: 6 } },
+  { id: "aroon", label: "Aroon (14)", category: "momentum", configuration: { type: "aroon", period: 14 } },
+  { id: "aroonosc", label: "Aroon Oscillator (14)", category: "momentum", configuration: { type: "aroonosc", period: 14 } },
+  { id: "adx", label: "Average Directional Index (14)", category: "momentum", configuration: { type: "adx", period: 14 } },
+  { id: "atr", label: "Average True Range (14)", category: "volatility", configuration: { type: "atr", period: 14 } },
+  { id: "ao", label: "Awesome Oscillator", category: "momentum", configuration: { type: "ao" } },
+  { id: "bollinger", label: "Bollinger Bands (20, 2)", category: "channels", configuration: { type: "bollinger", period: 20, standardDeviations: 2 } },
+  { id: "bbpercent", label: "Bollinger Bands %b (20, 2)", category: "volatility", configuration: { type: "bbpercent", period: 20, standardDeviations: 2 } },
+  { id: "bbwidth", label: "Bollinger BandWidth (20, 2)", category: "volatility", configuration: { type: "bbwidth", period: 20, standardDeviations: 2 } },
+  { id: "cmf", label: "Chaikin Money Flow (20)", category: "volume", configuration: { type: "cmf", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "cho", label: "Chaikin Oscillator (3, 10)", category: "volume", configuration: { type: "cho", fastPeriod: 3, slowPeriod: 10, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "chandekroll", label: "Chande Kroll Stop (10, 1, 9)", category: "channels", configuration: { type: "chandekroll" } },
+  { id: "cmo", label: "Chande Momentum Oscillator (9)", category: "momentum", configuration: { type: "cmo", period: 9 } },
+  { id: "chandelier", label: "Chandelier Exit (22, 3)", category: "channels", configuration: { type: "chandelier", period: 22, multiplier: 3 } },
+  { id: "chop", label: "Choppiness Index (14)", category: "volatility", configuration: { type: "chop", period: 14 } },
+  { id: "cci", label: "Commodity Channel Index (20)", category: "momentum", configuration: { type: "cci", period: 20 } },
+  { id: "donchian", label: "Donchian Channels (20)", category: "channels", configuration: { type: "donchian", period: 20 } },
+  { id: "dema", label: "Double Exponential Moving Average (20)", category: "averages", configuration: { type: "dema", period: 20 } },
+  { id: "eom", label: "Ease of Movement (14)", category: "volume", configuration: { type: "eom", period: 14, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "efi", label: "Elder's Force Index (13)", category: "volume", configuration: { type: "efi", period: 13, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "env", label: "Envelope (20, 10%)", category: "channels", configuration: { type: "env", period: 20, percent: 10 } },
+  { id: "ema", label: "Exponential Moving Average (50)", category: "averages", configuration: { type: "ema", period: 50 } },
+  { id: "hma", label: "Hull Moving Average (20)", category: "averages", configuration: { type: "hma", period: 20 } },
+  { id: "ichimoku", label: "Ichimoku Cloud (9, 26, 52, 26)", category: "channels", configuration: { type: "ichimoku", conversionPeriod: 9, basePeriod: 26, spanBPeriod: 52, displacement: 26 } },
+  { id: "kama", label: "Kaufman's Adaptive Moving Average (10)", category: "averages", configuration: { type: "kama", period: 10, fastPeriod: 2, slowPeriod: 30 } },
+  { id: "keltner", label: "Keltner Channels (20, 2)", category: "channels", configuration: { type: "keltner", period: 20, atrPeriod: 10, multiplier: 2 } },
+  { id: "lsma", label: "Least Squares Moving Average (25)", category: "averages", configuration: { type: "lsma", period: 25, offset: 0 } },
+  { id: "mcginley", label: "McGinley Dynamic (14)", category: "averages", configuration: { type: "mcginley", period: 14 } },
+  { id: "median", label: "Median (3, 14, 2)", category: "channels", configuration: { type: "median", period: 3, atrPeriod: 14, multiplier: 2 } },
+  { id: "momentum", label: "Momentum (10)", category: "momentum", configuration: { type: "momentum", period: 10 } },
+  { id: "mfi", label: "Money Flow Index (14)", category: "volume", configuration: { type: "mfi", period: 14, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "macd", label: "Moving Average Convergence Divergence (12, 26, 9)", category: "momentum", configuration: { type: "macd", fast: 12, slow: 26, signal: 9 } },
+  { id: "macross", label: "Moving Average Crossover (9, 21)", category: "averages", configuration: { type: "macross", fastPeriod: 9, slowPeriod: 21 } },
+  { id: "obv", label: "On-Balance Volume", category: "volume", configuration: { type: "obv", volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "psar", label: "Parabolic SAR (0.02, 0.2)", category: "channels", configuration: { type: "psar", step: 0.02, max: 0.2 } },
+  { id: "roc", label: "Rate of Change (9)", category: "momentum", configuration: { type: "roc", period: 9 } },
+  { id: "rsi", label: "Relative Strength Index (14)", category: "momentum", configuration: { type: "rsi", period: 14 } },
+  { id: "sma", label: "Simple Moving Average (20)", category: "averages", configuration: { type: "sma", period: 20 } },
+  { id: "smma", label: "Smoothed Moving Average (14)", category: "averages", configuration: { type: "smma", period: 14 } },
+  { id: "stochastic", label: "Stochastic Oscillator (14, 3, 3)", category: "momentum", configuration: { type: "stochastic", period: 14, smoothing: 3, signalPeriod: 3 } },
+  { id: "stochrsi", label: "Stochastic RSI (14, 14, 3, 3)", category: "momentum", configuration: { type: "stochrsi", rsiPeriod: 14, stochPeriod: 14, kPeriod: 3, dPeriod: 3 } },
+  { id: "supertrend", label: "Supertrend (10, 3)", category: "channels", configuration: { type: "supertrend", period: 10, multiplier: 3 } },
+  { id: "tema", label: "Triple Exponential Moving Average (20)", category: "averages", configuration: { type: "tema", period: 20 } },
+  { id: "trix", label: "TRIX (18)", category: "momentum", configuration: { type: "trix", period: 18 } },
+  { id: "tsi", label: "True Strength Index (25, 13, 13)", category: "momentum", configuration: { type: "tsi" } },
+  { id: "uo", label: "Ultimate Oscillator (7, 14, 28)", category: "momentum", configuration: { type: "uo" } },
+  { id: "vstop", label: "Volatility Stop (20, 2)", category: "channels", configuration: { type: "vstop", period: 20, multiplier: 2 } },
+  { id: "vwap", label: "Volume-Weighted Average Price", category: "volume", configuration: { type: "vwap", reset: "none", volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "vwma", label: "Volume-Weighted Moving Average (20)", category: "averages", configuration: { type: "vwma", period: 20, volumeChartIndex: 1, volumeSeriesIndex: 0 } },
+  { id: "vortex", label: "Vortex Indicator (14)", category: "momentum", configuration: { type: "vortex", period: 14 } },
+  { id: "wma", label: "Weighted Moving Average (20)", category: "averages", configuration: { type: "wma", period: 20 } },
+  { id: "alligator", label: "Williams Alligator (13, 8, 5)", category: "channels", configuration: { type: "alligator" } },
+  { id: "williamsr", label: "Williams %R (14)", category: "momentum", configuration: { type: "williamsr", period: 14 } }
 ];
-var activeCount = { pane: 0 };
+
+var sidebarSections = [
+  {
+    title: "Personal",
+    items: [
+      { key: "favorites", label: "Favorites" }
+    ]
+  },
+  {
+    title: "Built-in",
+    items: [
+      { key: "all", label: "All Indicators" },
+      { key: "overlay", label: "Overlays" },
+      { key: "pane", label: "Panes" }
+    ]
+  },
+  {
+    title: "Categories",
+    items: [
+      { key: "averages", label: "Moving Averages" },
+      { key: "channels", label: "Channels & Stops" },
+      { key: "momentum", label: "Momentum & Trend" },
+      { key: "volatility", label: "Volatility & Bands" },
+      { key: "volume", label: "Volume & Flow" }
+    ]
+  }
+];
 
 function nextRandomNumber() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -95,7 +243,7 @@ function createSampleData() {
   var closePrice = 180;
   var currentDate = new Date(2026, 0, 5);
 
-  for(var i = 0; i < 220; i++) {
+  for(var i = 0; i < 240; i++) {
     var openPrice = closePrice;
     var candleColor = "";
 
@@ -110,88 +258,497 @@ function createSampleData() {
   return { price: priceDataPoints, volume: volumeDataPoints, navigator: navigatorDataPoints };
 }
 
+function cloneConfiguration(item) {
+  var configuration = { id: item.id };
+
+  for(var propertyName in item.configuration) {
+    if(Object.prototype.hasOwnProperty.call(item.configuration, propertyName)) {
+      configuration[propertyName] = item.configuration[propertyName];
+    }
+  }
+
+  return configuration;
+}
+
+function loadFavorites() {
+  var saved = { sma: true, bollinger: true, rsi: true, macd: true };
+
+  try {
+    var raw = window.localStorage.getItem("ti-playground-favorites");
+
+    if(raw) {
+      var parsed = JSON.parse(raw);
+      saved = {};
+
+      for(var key in parsed) {
+        if(Object.prototype.hasOwnProperty.call(parsed, key)) {
+          saved[key] = true;
+        }
+      }
+    }
+  } catch(error) {}
+
+  return saved;
+}
+
+function saveFavorites(favorites) {
+  try {
+    window.localStorage.setItem("ti-playground-favorites", JSON.stringify(favorites));
+  } catch(error) {}
+}
+
 window.onload = function() {
   var data = createSampleData();
   var container = document.getElementById("chartContainer");
-  var toolbar = document.getElementById("toolbar");
-  var groups = { overlay: null, pane: null };
+  var modalBackdrop = document.getElementById("indicatorModal");
+  var openModalBtn = document.getElementById("openModalBtn");
+  var closeModalBtn = document.getElementById("closeModalBtn");
+  var searchInput = document.getElementById("indicatorSearch");
+  var searchClearBtn = document.getElementById("searchClearBtn");
+  var sidebarElement = document.getElementById("modalSidebar");
+  var listElement = document.getElementById("indicatorList");
+  var activeChipsElement = document.getElementById("activeChips");
+  var activeCountBadge = document.getElementById("activeCountBadge");
 
-  container.style.height = baseChartHeight + "px";
+  var activeCategory = "all";
+  var activeMap = {};
+  var favorites = loadFavorites();
 
-  var stockChart = new CanvasJS.StockChart("chartContainer", {
-    theme: "light2",
-    rangeSelector: { enabled: false },
-    charts: [{
-      toolTip: { shared: true },
-      axisX: { crosshair: { enabled: true, snapToDataPoint: true } },
-      axisY: { prefix: "$" },
-      legend: { verticalAlign: "top", horizontalAlign: "left" },
-      data: [{ type: "candlestick", name: "Price", dataPoints: data.price }]
-    }, {
-      height: 90,
-      axisX: { crosshair: { enabled: true, snapToDataPoint: true } },
-      data: [{ type: "column", name: "Volume", dataPoints: data.volume }]
-    }],
-    navigator: { data: [{ dataPoints: data.navigator }] }
-  });
+  function getActivePaneCount() {
+    var paneCount = 0;
 
-  stockChart.render();
-
-  // One call: reads the data already in the chart options and returns a handle
-  var indicatorSet = TechnicalIndicators.apply(stockChart, []);
-
-  function createConfiguration(choice, identifier) {
-    var configuration = { id: identifier };
-
-    for(var propertyName in choice.configuration) {
-      if(Object.prototype.hasOwnProperty.call(choice.configuration, propertyName)) {
-        configuration[propertyName] = choice.configuration[propertyName];
+    for(var i = 0; i < indicatorCatalog.length; i++) {
+      if(activeMap[indicatorCatalog[i].id] === true && TechnicalIndicators.getPlacement(indicatorCatalog[i].configuration.type) === "pane") {
+        paneCount++;
       }
     }
 
-    return configuration;
+    return paneCount;
   }
 
-  function createToggleHandler(button, choice, identifier) {
-    var isPane = (TechnicalIndicators.getPlacement(choice.configuration.type) === "pane");
+  function computeSecondaryHeights() {
+    var paneCount = getActivePaneCount();
+    var containerHeight = baseChartHeight + paneCount * heightPerPane;
+    var chartArea = Math.max(300, containerHeight - chromeHeight);
+    var volumePercent = Math.max(5, Math.round((80 / chartArea) * 100)) + "%";
+    var panePercent = Math.max(6, Math.round((120 / chartArea) * 100)) + "%";
 
-    return function() {
-      var isActive = (button.className === "active");
-
-      activeCount.pane += isPane ? (isActive ? -1 : 1) : 0;
-      container.style.height = (baseChartHeight + activeCount.pane * heightPerPane) + "px";
-      button.className = isActive ? "" : "active";
-
-      if(isActive) {
-        indicatorSet.remove(identifier);
-      } else {
-        indicatorSet.add(createConfiguration(choice, identifier));
-      }
+    return {
+      containerHeight: containerHeight,
+      volumePercent: volumePercent,
+      panePercent: panePercent
     };
   }
 
-  for(var placement in groups) {
-    groups[placement] = document.createElement("div");
-    groups[placement].className = "group";
-    groups[placement].innerHTML = "<span class=\"group-title\">" + (placement === "overlay" ? "Overlays" : "Panes") + "</span>";
-    toolbar.appendChild(groups[placement]);
+  function applyChartLayout(stockChartInstance) {
+    var layout = computeSecondaryHeights();
+
+    container.style.height = layout.containerHeight + "px";
+
+    if(stockChartInstance && stockChartInstance.options && stockChartInstance.options.charts) {
+      var chartList = stockChartInstance.options.charts;
+
+      if(chartList[1]) {
+        chartList[1].height = layout.volumePercent;
+      }
+
+      for(var i = 2; i < chartList.length; i++) {
+        chartList[i].height = layout.panePercent;
+      }
+    }
+
+    return layout;
   }
 
-  for(var i = 0; i < indicatorChoices.length; i++) {
-    var button = document.createElement("button");
+  var defaultIds = ["sma", "bollinger", "rsi"];
+  var initialConfigs = [];
 
-    button.type = "button";
-    button.innerHTML = indicatorChoices[i].label;
-    button.onclick = createToggleHandler(button, indicatorChoices[i], "choice-" + i);
-    groups[TechnicalIndicators.getPlacement(indicatorChoices[i].configuration.type)].appendChild(button);
+  for(var d = 0; d < indicatorCatalog.length; d++) {
+    for(var k = 0; k < defaultIds.length; k++) {
+      if(indicatorCatalog[d].id === defaultIds[k]) {
+        activeMap[indicatorCatalog[d].id] = true;
+      }
+    }
   }
+
+  var initialLayout = applyChartLayout(null);
+
+  for(var m = 0; m < indicatorCatalog.length; m++) {
+    if(activeMap[indicatorCatalog[m].id] === true) {
+      var initialConfig = cloneConfiguration(indicatorCatalog[m]);
+
+      if(TechnicalIndicators.getPlacement(initialConfig.type) === "pane") {
+        initialConfig.paneHeight = initialLayout.panePercent;
+      }
+
+      initialConfigs.push(initialConfig);
+    }
+  }
+
+  var stockChart = new CanvasJS.StockChart("chartContainer", {
+    theme: "light2",
+    rangeSelector: {
+      buttonStyle: { labelFontSize: 12, padding: { top: 2, bottom: 2, left: 6, right: 6 } },
+      inputFields: { style: { fontSize: 12, padding: { top: 2, bottom: 2, left: 4, right: 4 } } }
+    },
+    charts: [{
+      toolTip: { shared: true },
+      legend: { verticalAlign: "top", horizontalAlign: "left", fontSize: 12 },
+      axisX: { crosshair: { enabled: true, snapToDataPoint: true }, valueFormatString: "DD MMM", labelFontSize: 11 },
+      axisY: { prefix: "$", includeZero: false, labelFontSize: 11 },
+      data: [{ type: "candlestick", name: "Price", dataPoints: data.price }]
+    }, {
+      height: initialLayout.volumePercent,
+      axisX: { crosshair: { enabled: true, snapToDataPoint: true }, tickLength: 0, labelFormatter: function() { return ""; } },
+      axisY: { labelFontSize: 11 },
+      data: [{ type: "column", name: "Volume", dataPoints: data.volume }]
+    }],
+    navigator: { height: 65, data: [{ dataPoints: data.navigator }] }
+  });
+
+  stockChart.render();
+  var indicatorSet = TechnicalIndicators.apply(stockChart, initialConfigs);
+
+  function findCatalogItem(itemId) {
+    for(var i = 0; i < indicatorCatalog.length; i++) {
+      if(indicatorCatalog[i].id === itemId) {
+        return indicatorCatalog[i];
+      }
+    }
+
+    return null;
+  }
+
+  function matchesCategory(item, categoryKey) {
+    if(categoryKey === "all") {
+      return true;
+    }
+
+    if(categoryKey === "favorites") {
+      return favorites[item.id] === true;
+    }
+
+    if(categoryKey === "overlay" || categoryKey === "pane") {
+      return TechnicalIndicators.getPlacement(item.configuration.type) === categoryKey;
+    }
+
+    return item.category === categoryKey;
+  }
+
+  function countForCategory(categoryKey) {
+    var count = 0;
+
+    for(var i = 0; i < indicatorCatalog.length; i++) {
+      if(matchesCategory(indicatorCatalog[i], categoryKey)) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  function toggleIndicator(itemId) {
+    var item = findCatalogItem(itemId);
+
+    if(item === null) {
+      return;
+    }
+
+    if(activeMap[itemId] === true) {
+      delete activeMap[itemId];
+      applyChartLayout(stockChart);
+      indicatorSet.remove(itemId);
+    } else {
+      activeMap[itemId] = true;
+      var layout = applyChartLayout(stockChart);
+      var config = cloneConfiguration(item);
+
+      if(TechnicalIndicators.getPlacement(config.type) === "pane") {
+        config.paneHeight = layout.panePercent;
+      }
+
+      indicatorSet.add(config);
+    }
+
+    renderActiveChips();
+    renderIndicatorList();
+  }
+
+  function clearAllIndicators() {
+    var hasActive = false;
+
+    for(var key in activeMap) {
+      if(Object.prototype.hasOwnProperty.call(activeMap, key)) {
+        hasActive = true;
+        break;
+      }
+    }
+
+    if(!hasActive) {
+      return;
+    }
+
+    activeMap = {};
+    applyChartLayout(stockChart);
+    indicatorSet.destroy();
+    indicatorSet = TechnicalIndicators.apply(stockChart, []);
+    renderActiveChips();
+    renderIndicatorList();
+  }
+
+  function renderActiveChips() {
+    var activeItems = [];
+
+    for(var i = 0; i < indicatorCatalog.length; i++) {
+      if(activeMap[indicatorCatalog[i].id] === true) {
+        activeItems.push(indicatorCatalog[i]);
+      }
+    }
+
+    activeCountBadge.innerHTML = String(activeItems.length);
+    activeCountBadge.className = "indicators-count" + (activeItems.length === 0 ? " empty" : "");
+    activeChipsElement.innerHTML = "";
+
+    if(activeItems.length === 0) {
+      var hint = document.createElement("span");
+      hint.className = "hint-text";
+      hint.innerHTML = "Click Indicators to browse and add from all " + indicatorCatalog.length + " built-in indicators.";
+      activeChipsElement.appendChild(hint);
+      return;
+    }
+
+    for(var j = 0; j < activeItems.length; j++) {
+      (function(item) {
+        var chip = document.createElement("span");
+        var placement = TechnicalIndicators.getPlacement(item.configuration.type);
+        var removeBtn = document.createElement("button");
+
+        chip.className = "chip";
+        chip.innerHTML = "<span>" + item.label + "</span><span class=\"chip-kind\">" + placement + "</span>";
+        removeBtn.type = "button";
+        removeBtn.className = "chip-remove";
+        removeBtn.title = "Remove " + item.label;
+        removeBtn.innerHTML = "&times;";
+        removeBtn.onclick = function() {
+          toggleIndicator(item.id);
+        };
+        chip.appendChild(removeBtn);
+        activeChipsElement.appendChild(chip);
+      })(activeItems[j]);
+    }
+
+    var clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "clear-btn";
+    clearBtn.innerHTML = "Clear all";
+    clearBtn.onclick = clearAllIndicators;
+    activeChipsElement.appendChild(clearBtn);
+  }
+
+  function renderSidebar() {
+    sidebarElement.innerHTML = "";
+
+    for(var i = 0; i < sidebarSections.length; i++) {
+      var section = sidebarSections[i];
+      var sectionLabel = document.createElement("div");
+
+      sectionLabel.className = "sidebar-label";
+      sectionLabel.innerHTML = section.title;
+      sidebarElement.appendChild(sectionLabel);
+
+      for(var j = 0; j < section.items.length; j++) {
+        (function(navItem) {
+          var btn = document.createElement("button");
+
+          btn.type = "button";
+          btn.className = "cat-btn" + (activeCategory === navItem.key ? " active" : "");
+          btn.innerHTML = "<span>" + navItem.label + "</span><span class=\"cat-count\">" + countForCategory(navItem.key) + "</span>";
+          btn.onclick = function() {
+            activeCategory = navItem.key;
+            renderSidebar();
+            renderIndicatorList();
+          };
+          sidebarElement.appendChild(btn);
+        })(section.items[j]);
+      }
+    }
+  }
+
+  function renderIndicatorList() {
+    var query = (searchInput.value || "").toLowerCase().replace(/^\s+|\s+$/g, "");
+    var matches = [];
+
+    searchClearBtn.className = "modal-search-clear" + (query.length > 0 ? " visible" : "");
+
+    for(var i = 0; i < indicatorCatalog.length; i++) {
+      var item = indicatorCatalog[i];
+      var matchesText = (query.length === 0 || item.label.toLowerCase().indexOf(query) !== -1 || item.configuration.type.toLowerCase().indexOf(query) !== -1);
+
+      if(matchesCategory(item, activeCategory) && matchesText) {
+        matches.push(item);
+      }
+    }
+
+    listElement.innerHTML = "";
+
+    if(matches.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.innerHTML = "No indicators match your current search or filter.";
+      listElement.appendChild(empty);
+      return;
+    }
+
+    for(var j = 0; j < matches.length; j++) {
+      (function(item) {
+        var placement = TechnicalIndicators.getPlacement(item.configuration.type);
+        var isActive = (activeMap[item.id] === true);
+        var isStarred = (favorites[item.id] === true);
+        var row = document.createElement("div");
+        var left = document.createElement("div");
+        var starBtn = document.createElement("button");
+        var nameSpan = document.createElement("span");
+        var typeSpan = document.createElement("span");
+        var right = document.createElement("div");
+        var statusPill = document.createElement("span");
+        var placementBadge = document.createElement("span");
+
+        row.className = "indicator-row" + (isActive ? " selected" : "");
+        left.className = "row-left";
+
+        starBtn.type = "button";
+        starBtn.className = "star-btn" + (isStarred ? " starred" : "");
+        starBtn.title = isStarred ? "Remove from favorites" : "Add to favorites";
+        starBtn.innerHTML = isStarred ? "&#9733;" : "&#9734;";
+        starBtn.onclick = function(event) {
+          event.stopPropagation();
+          if(favorites[item.id] === true) {
+            delete favorites[item.id];
+          } else {
+            favorites[item.id] = true;
+          }
+          saveFavorites(favorites);
+          renderSidebar();
+          renderIndicatorList();
+        };
+
+        nameSpan.className = "row-name";
+        nameSpan.innerHTML = item.label;
+
+        typeSpan.className = "row-type";
+        typeSpan.innerHTML = item.configuration.type;
+
+        left.appendChild(starBtn);
+        left.appendChild(nameSpan);
+        left.appendChild(typeSpan);
+
+        right.className = "row-right";
+        statusPill.className = "status-pill";
+        statusPill.innerHTML = "Active";
+
+        placementBadge.className = "placement-badge placement-" + placement;
+        placementBadge.innerHTML = (placement === "overlay") ? "Overlay" : "Pane";
+
+        right.appendChild(statusPill);
+        right.appendChild(placementBadge);
+
+        row.appendChild(left);
+        row.appendChild(right);
+        row.onclick = function() {
+          toggleIndicator(item.id);
+        };
+
+        listElement.appendChild(row);
+      })(matches[j]);
+    }
+  }
+
+  function openModal() {
+    modalBackdrop.className = "modal-backdrop open";
+    renderSidebar();
+    renderIndicatorList();
+    searchInput.focus();
+  }
+
+  function closeModal() {
+    modalBackdrop.className = "modal-backdrop";
+  }
+
+  openModalBtn.onclick = openModal;
+  closeModalBtn.onclick = closeModal;
+
+  modalBackdrop.onclick = function(event) {
+    if(event.target === modalBackdrop) {
+      closeModal();
+    }
+  };
+
+  searchInput.onkeyup = function() {
+    renderIndicatorList();
+  };
+
+  searchClearBtn.onclick = function() {
+    searchInput.value = "";
+    searchInput.focus();
+    renderIndicatorList();
+  };
+
+  document.onkeydown = function(event) {
+    if(event.key === "Escape" && modalBackdrop.className.indexOf("open") !== -1) {
+      closeModal();
+    }
+  };
+
+  renderActiveChips();
 };
 </script>
 </head>
 <body>
-<h1>CanvasJS Technical Indicators</h1>
-<p>Click an indicator to add or remove it. Overlays draw on the price chart; panes get their own chart below it.</p>
-<div id="toolbar"></div>
-<div id="chartContainer"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="symbol-pill">Technical Indicators Playground</span>
+      <span class="timeframe-pill">1D</span>
+    </div>
+    <button type="button" id="openModalBtn" class="indicators-btn">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 3v18h18"></path>
+        <path d="M18 9l-5 5-4-4-3 3"></path>
+      </svg>
+      <span>Indicators</span>
+      <span id="activeCountBadge" class="indicators-count">3</span>
+    </button>
+    <div id="activeChips" class="active-chips"></div>
+  </header>
+
+  <main class="workspace">
+    <div id="chartContainer"></div>
+  </main>
+
+  <div id="indicatorModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title">Indicators</h2>
+        <button type="button" id="closeModalBtn" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-search-wrap">
+        <svg class="modal-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="indicatorSearch" class="modal-search" placeholder="Search indicators by name or type...">
+        <button type="button" id="searchClearBtn" class="modal-search-clear" aria-label="Clear search">&times;</button>
+      </div>
+      <div class="modal-body">
+        <aside id="modalSidebar" class="modal-sidebar"></aside>
+        <section class="modal-list-wrap">
+          <div class="list-header">
+            <span>Indicator Name</span>
+            <span>Placement</span>
+          </div>
+          <div id="indicatorList" class="indicator-list"></div>
+        </section>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

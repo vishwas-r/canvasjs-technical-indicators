@@ -356,6 +356,113 @@
       }
 
       return indexValues;
+    },
+
+    bollingerBands: function(values, period, standardDeviations) {
+      var middleBand = this.simpleMovingAverage(values, period);
+      var deviations = this.standardDeviation(values, period);
+      var upperBand = [];
+      var lowerBand = [];
+
+      for(var i = 0; i < middleBand.length; i++) {
+        if(isNullOrUndefined(middleBand[i]) || isNullOrUndefined(deviations[i])) {
+          upperBand.push(null);
+          lowerBand.push(null);
+        } else {
+          upperBand.push(middleBand[i] + standardDeviations * deviations[i]);
+          lowerBand.push(middleBand[i] - standardDeviations * deviations[i]);
+        }
+      }
+
+      return { upperBand: upperBand, middleBand: middleBand, lowerBand: lowerBand };
+    },
+
+    accumulationDistribution: function(candles) {
+      var values = [];
+      var cumulative = 0;
+      var highLowRange = 0;
+      var multiplier = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        highLowRange = candles[i].high - candles[i].low;
+        multiplier = (highLowRange === 0) ? 0 : ((candles[i].close - candles[i].low) - (candles[i].high - candles[i].close)) / highLowRange;
+        cumulative += multiplier * candles[i].volume;
+        values.push(cumulative);
+      }
+
+      return values;
+    },
+
+    aroon: function(candles, period) {
+      var aroonUp = [];
+      var aroonDown = [];
+      var highestHigh = 0;
+      var lowestLow = 0;
+      var highestIndex = 0;
+      var lowestIndex = 0;
+
+      for(var i = 0; i < candles.length; i++) {
+        if(i < period) {
+          aroonUp.push(null);
+          aroonDown.push(null);
+        } else {
+          highestHigh = candles[i - period].high;
+          lowestLow = candles[i - period].low;
+          highestIndex = i - period;
+          lowestIndex = i - period;
+
+          for(var j = i - period + 1; j <= i; j++) {
+            if(candles[j].high >= highestHigh) {
+              highestHigh = candles[j].high;
+              highestIndex = j;
+            }
+
+            if(candles[j].low <= lowestLow) {
+              lowestLow = candles[j].low;
+              lowestIndex = j;
+            }
+          }
+
+          aroonUp.push(((period - (i - highestIndex)) / period) * 100);
+          aroonDown.push(((period - (i - lowestIndex)) / period) * 100);
+        }
+      }
+
+      return { aroonUp: aroonUp, aroonDown: aroonDown };
+    },
+
+    rollingMedian: function(values, period) {
+      var medians = createFilledArray(values.length, null);
+      var windowValues = [];
+      var isWindowComplete = true;
+      var middleIndex = 0;
+
+      for(var i = period - 1; i < values.length; i++) {
+        windowValues = [];
+        isWindowComplete = true;
+
+        for(var j = i - period + 1; j <= i; j++) {
+          if(isNullOrUndefined(values[j])) {
+            isWindowComplete = false;
+            break;
+          }
+
+          windowValues.push(values[j]);
+        }
+
+        if(isWindowComplete === true) {
+          windowValues.sort(function(first, second) { return first - second; });
+          middleIndex = Math.floor(period / 2);
+
+          if(period % 2 === 1) {
+            medians[i] = windowValues[middleIndex];
+          } else {
+            medians[i] = (windowValues[middleIndex - 1] + windowValues[middleIndex]) / 2;
+          }
+        }
+      }
+
+      return medians;
     }
   };
 

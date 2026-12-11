@@ -1,7 +1,7 @@
 {
   "name": "canvasjs-technical-indicators",
   "version": "1.0.0",
-  "description": "Technical indicators (SMA, EMA, WMA, SMMA, DEMA, TEMA, HMA, VWMA, ALMA, KAMA, LSMA, McGinley, Bollinger, Keltner, Ichimoku, VWAP, Supertrend, PSAR, RSI, StochRSI, MACD, Stochastic, Williams %R, ATR, ADX, CCI, MFI, CMF, OBV) for CanvasJS Chart and StockChart. Plain ES5, one file per indicator.",
+  "description": "54 technical indicators (moving averages, bands, trend overlays, momentum, volatility, and volume oscillators) for CanvasJS Chart and StockChart. Plain ES5, one file per indicator.",
   "browser": "dist/technical-indicators.min.js",
   "files": [
     "dist",

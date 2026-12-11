@@ -1,6 +1,6 @@
 # CanvasJS Technical Indicators
 
-Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Twenty-nine indicators, one small file each, plain ES5, no dependencies.
+Add RSI, MACD, Bollinger Bands and more to a [CanvasJS](https://canvasjs.com) Chart or StockChart with one option and one call. Fifty-four indicators, one small file each, plain ES5, no dependencies.
 
 ![Playground: SMA and Bollinger Bands on the price chart, RSI and MACD in their own panes](docs/images/playground.png)
 
@@ -96,20 +96,45 @@ Defaults are in brackets. `source` is `"open"`, `"high"`, `"low"` or `"close"`.
 | `mcginley` | `mcginley-dynamic.js` | overlay | `period` (14), `factor` (0.6), `source` |
 | `bollinger` | `bollinger-bands.js` | overlay | `period` (20), `standardDeviations` (2), `source` |
 | `keltner` | `keltner-channels.js` | overlay | `period` (20), `atrPeriod` (10), `multiplier` (2), `source`. Needs OHLC |
+| `donchian` | `donchian-channels.js` | overlay | `period` (20). Needs OHLC |
+| `env` | `envelope.js` | overlay | `period` (20), `percent` (10), `exponential` (false), `source` |
 | `ichimoku` | `ichimoku-cloud.js` | overlay | `conversionPeriod` (9), `basePeriod` (26), `spanBPeriod` (52), `displacement` (26), `positiveColor`, `negativeColor`. Needs OHLC |
+| `alligator` | `williams-alligator.js` | overlay | `jawPeriod` (13), `jawOffset` (8), `teethPeriod` (8), `teethOffset` (5), `lipsPeriod` (5), `lipsOffset` (3). Needs OHLC |
 | `vwap` | `volume-weighted-average-price.js` | overlay | `reset` ("day" restarts every day for intraday bars; "none" for daily bars). Needs OHLC and volume |
 | `supertrend` | `supertrend.js` | overlay | `period` (10), `multiplier` (3), `positiveColor`, `negativeColor`. Needs OHLC |
 | `psar` | `parabolic-sar.js` | overlay | `step` (0.02), `initial` (same as `step`), `max` (0.2), `positiveColor`, `negativeColor`. Needs OHLC |
+| `chandelier` | `chandelier-exit.js` | overlay | `period` (22), `multiplier` (3), `positiveColor`, `negativeColor`. Needs OHLC |
+| `chandekroll` | `chande-kroll-stop.js` | overlay | `period` (10), `atrMultiplier` (1), `stopLength` (9), `positiveColor`, `negativeColor`. Needs OHLC |
+| `vstop` | `volatility-stop.js` | overlay | `period` (20), `multiplier` (2), `source`, `positiveColor`, `negativeColor`. Needs OHLC |
+| `macross` | `moving-average-crossover.js` | overlay | `fastPeriod` (9), `slowPeriod` (21), `exponential` (false), `source` |
+| `median` | `median.js` | overlay | `period` (3), `atrPeriod` (14), `multiplier` (2). Needs OHLC |
 | `rsi` | `relative-strength-index.js` | pane | `period` (14), `overbought` (70), `oversold` (30), `source` |
 | `stochrsi` | `stochastic-rsi.js` | pane | `rsiPeriod` (14), `stochPeriod` (14), `kPeriod` (3), `dPeriod` (3), `overbought` (80), `oversold` (20), `source` |
 | `macd` | `moving-average-convergence-divergence.js` | pane | `fast` (12), `slow` (26), `signal` (9), `source`, `positiveColor`, `negativeColor` |
 | `stochastic` | `stochastic-oscillator.js` | pane | `period` (14), `smoothing` (3), `signalPeriod` (3), `overbought` (80), `oversold` (20). Needs OHLC |
 | `williamsr` | `williams-percent-range.js` | pane | `period` (14), `overbought` (-20), `oversold` (-80). Needs OHLC |
+| `roc` | `rate-of-change.js` | pane | `period` (9), `source` |
+| `momentum` | `momentum.js` | pane | `period` (10), `source` |
+| `aroon` | `aroon.js` | pane | `period` (14), `overbought` (70), `oversold` (30). Needs OHLC |
+| `aroonosc` | `aroon-oscillator.js` | pane | `period` (14). Needs OHLC |
+| `ao` | `awesome-oscillator.js` | pane | `fastPeriod` (5), `slowPeriod` (34), `positiveColor`, `negativeColor`. Needs OHLC |
+| `trix` | `trix.js` | pane | `period` (18), `source` |
+| `tsi` | `true-strength-index.js` | pane | `longPeriod` (25), `shortPeriod` (13), `signalPeriod` (13), `source` |
+| `uo` | `ultimate-oscillator.js` | pane | `fastPeriod` (7), `mediumPeriod` (14), `slowPeriod` (28), `overbought` (70), `oversold` (30). Needs OHLC |
+| `cmo` | `chande-momentum-oscillator.js` | pane | `period` (9), `overbought` (50), `oversold` (-50), `source` |
+| `vortex` | `vortex-indicator.js` | pane | `period` (14), `positiveColor`, `negativeColor`. Needs OHLC |
 | `atr` | `average-true-range.js` | pane | `period` (14). Needs OHLC |
 | `adx` | `average-directional-index.js` | pane | `period` (14), `threshold` (25). Needs OHLC |
+| `chop` | `choppiness-index.js` | pane | `period` (14), `highThreshold` (61.8), `lowThreshold` (38.2). Needs OHLC |
+| `bbpercent` | `bollinger-bands-percent-b.js` | pane | `period` (20), `standardDeviations` (2), `source` |
+| `bbwidth` | `bollinger-bandwidth.js` | pane | `period` (20), `standardDeviations` (2), `source` |
 | `cci` | `commodity-channel-index.js` | pane | `period` (20), `overbought` (100), `oversold` (-100). Needs OHLC |
 | `mfi` | `money-flow-index.js` | pane | `period` (14), `overbought` (80), `oversold` (20). Needs OHLC and volume |
 | `cmf` | `chaikin-money-flow.js` | pane | `period` (20). Needs OHLC and volume |
+| `ad` | `accumulation-distribution.js` | pane | none. Needs OHLC and volume |
+| `cho` | `chaikin-oscillator.js` | pane | `fastPeriod` (3), `slowPeriod` (10). Needs OHLC and volume |
+| `efi` | `elders-force-index.js` | pane | `period` (13). Needs volume |
+| `eom` | `ease-of-movement.js` | pane | `period` (14), `divisor` (10000). Needs OHLC and volume |
 | `obv` | `on-balance-volume.js` | pane | none. Needs volume |
 
 Options every indicator accepts: `id`, `color`, `options` (raw CanvasJS options merged into each generated series), and for panes `paneHeight` (default 120) and `paneOptions` (merged into the pane's chart options).
@@ -153,7 +178,7 @@ TechnicalIndicators.register({
 });
 ```
 
-Optional members: `validate(parameters)` (return a message to reject the options), `paneOptions(parameters)` (CanvasJS options for the pane's chart). Shared math lives in `TechnicalIndicators.calculations`: `simpleMovingAverage`, `weightedMovingAverage`, `exponentialSmoothing` (EMA and Wilder smoothing), `standardDeviation`, `rollingExtreme`, `trueRange`, `relativeStrengthIndex`, `subtract`, `extractValues`.
+Optional members: `validate(parameters)` (return a message to reject the options), `paneOptions(parameters)` (CanvasJS options for the pane's chart). Shared math lives in `TechnicalIndicators.calculations`: `simpleMovingAverage`, `weightedMovingAverage`, `exponentialSmoothing` (EMA and Wilder smoothing), `standardDeviation`, `rollingExtreme`, `rollingMedian`, `trueRange`, `relativeStrengthIndex`, `bollingerBands`, `accumulationDistribution`, `aroon`, `subtract`, `extractValues`.
 
 ## Accuracy
 

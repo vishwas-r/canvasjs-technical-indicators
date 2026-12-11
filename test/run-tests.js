@@ -20,7 +20,7 @@ var failures = 0;
 function check(name, condition, detail) { if (!condition) { failures++; } console.log((condition ? "ok   " : "FAIL ") + name + (detail ? "  " + detail : "")); }
 function near(actual, expected, tolerance) { return Math.abs(actual - expected) <= (tolerance || 0.01); }
 
-check("registered 29 types", TI.getRegisteredTypes().length === 29, TI.getRegisteredTypes().join(","));
+check("registered 54 types", TI.getRegisteredTypes().length === 54, TI.getRegisteredTypes().join(","));
 
 var calc = TI.calculations;
 var sma = calc.simpleMovingAverage([1, 2, 3, 4, 5], 3);
@@ -103,6 +103,11 @@ TI.disable();
 var plainRender = new FakeChart({ indicators: [{ type: "sma" }], data: [{ dataPoints: [] }] });
 plainRender.render();
 check("disable restores render", plainRender.technicalIndicators === undefined);
+
+// Built-in Donchian Channels check (before custom registration test)
+var donchianBuiltin = { options: { data: [{ type: "candlestick", dataPoints: candlesFromCloses(wilderCloses) }], indicators: [{ type: "donchian", period: 3 }] }, render: function() {} };
+TI.apply(donchianBuiltin);
+check("donchian built-in channels and middle line", donchianBuiltin.options.data[1].type === "rangeArea" && donchianBuiltin.options.data[2].type === "line" && donchianBuiltin.options.data[2].dataPoints[0].y === (donchianBuiltin.options.data[1].dataPoints[0].y[0] + donchianBuiltin.options.data[1].dataPoints[0].y[1]) / 2);
 
 // README example: a custom indicator in 15 lines
 TI.register({
@@ -347,5 +352,130 @@ TI.apply(mcginleyChart);
 check("mcginley dynamic recursive step", mcginleyChart.options.data[1].dataPoints[0].y === 100 && near(mcginleyChart.options.data[1].dataPoints[1].y, 100 + 10 / (6 * Math.pow(1.1, 4)), 0.001));
 TI.apply({ options: { data: [{ type: "line", dataPoints: rampPoints }], indicators: [{ type: "mcginley", factor: 0 }] }, render: function() {} });
 check("mcginley validates positive factor", warnings.join("|").indexOf("factor must be a positive number") !== -1);
+
+// Envelope, Alligator, Chandelier, Chande Kroll, Volatility Stop, MA Crossover, Median
+
+var envChart = { options: { data: [{ type: "line", dataPoints: [{ x: 0, y: 10 }, { x: 1, y: 20 }] }], indicators: [{ type: "env", period: 2, percent: 10 }] }, render: function() {} };
+TI.apply(envChart);
+check("envelope percentage bands", envChart.options.data[1].dataPoints[0].y[0] === 13.5 && envChart.options.data[1].dataPoints[0].y[1] === 16.5 && envChart.options.data[2].dataPoints[0].y === 15);
+
+var alligatorChart = { options: { data: [{ type: "candlestick", dataPoints: [{ x: 0, y: [9, 10, 8, 9] }, { x: 1, y: [10, 12, 10, 11] }, { x: 2, y: [11, 13, 11, 12] }] }], indicators: [{ type: "alligator", jawPeriod: 2, jawOffset: 2, teethPeriod: 2, teethOffset: 1, lipsPeriod: 2, lipsOffset: 1 }] }, render: function() {} };
+TI.apply(alligatorChart);
+check("alligator offsets jaw/teeth/lips into future bars", alligatorChart.options.data[1].dataPoints[0].x === 3 && alligatorChart.options.data[1].dataPoints[0].y === 10 && alligatorChart.options.data[2].dataPoints[0].x === 2);
+
+var stopCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 11, 9, 10] },
+  { x: 2, y: [10, 12, 10, 11] },
+  { x: 3, y: [11, 13, 11, 12] },
+  { x: 4, y: [12, 12, 5, 5.5] }
+];
+var chandelierChart = { options: { data: [{ type: "candlestick", dataPoints: stopCandles }], indicators: [{ type: "chandelier", period: 3, multiplier: 2 }] }, render: function() {} };
+TI.apply(chandelierChart);
+check("chandelier exit flips from long to short stop", chandelierChart.options.data[1].dataPoints[0].x === 2 && chandelierChart.options.data[1].dataPoints[2].y === null && chandelierChart.options.data[2].dataPoints[0].x === 4);
+
+var ckChart = { options: { data: [{ type: "candlestick", dataPoints: stopCandles }], indicators: [{ type: "chandekroll", period: 2, atrMultiplier: 1, stopLength: 2 }] }, render: function() {} };
+TI.apply(ckChart);
+check("chande kroll stop produces upper and lower lines", ckChart.options.data[1].dataPoints.length >= 1 && ckChart.options.data[2].dataPoints.length >= 1);
+
+var vstopChart = { options: { data: [{ type: "candlestick", dataPoints: stopCandles }], indicators: [{ type: "vstop", period: 3, multiplier: 2 }] }, render: function() {} };
+TI.apply(vstopChart);
+check("volatility stop tracks trailing reversal", vstopChart.options.data[1].dataPoints[0].x === 2 && vstopChart.options.data[1].dataPoints[2].y === null && vstopChart.options.data[2].dataPoints[0].x === 4);
+
+var crossCloses = [10, 11, 12, 11, 9, 8, 10, 13];
+var maCrossChart = { options: { data: [{ type: "line", dataPoints: crossCloses.map(function(v, idx) { return { x: idx, y: v }; }) }], indicators: [{ type: "macross", fastPeriod: 2, slowPeriod: 4 }] }, render: function() {} };
+TI.apply(maCrossChart);
+check("macross detects crossovers with scatter markers", maCrossChart.options.data[3].type === "scatter" && maCrossChart.options.data[3].dataPoints.length >= 1);
+
+var medianChart = { options: { data: [{ type: "candlestick", dataPoints: [{ x: 0, y: [10, 12, 10, 11] }, { x: 1, y: [11, 13, 11, 12] }, { x: 2, y: [10, 12, 10, 11] }] }], indicators: [{ type: "median", period: 3, atrPeriod: 2, multiplier: 2 }] }, render: function() {} };
+TI.apply(medianChart);
+check("median line and atr bands", medianChart.options.data[2].dataPoints[0].x === 2 && medianChart.options.data[2].dataPoints[0].y === 11 && medianChart.options.data[1].dataPoints[0].y[0] === 7 && medianChart.options.data[1].dataPoints[0].y[1] === 15);
+
+// ROC, Momentum, Aroon, Aroon Oscillator, Awesome Oscillator, TRIX, TSI, UO, CMO, Vortex
+var momChart = { options: { charts: [{ data: [{ type: "line", dataPoints: [10, 12, 15].map(function(v, idx) { return { x: idx, y: v }; }) }] }], indicators: [{ type: "roc", period: 2 }, { type: "momentum", period: 2 }] }, render: function() {} };
+TI.apply(momChart);
+check("roc matches percentage change", momChart.options.charts[1].data[0].dataPoints[0].x === 2 && near(momChart.options.charts[1].data[0].dataPoints[0].y, 50, 0.001));
+check("momentum matches raw difference", momChart.options.charts[2].data[0].dataPoints[0].x === 2 && momChart.options.charts[2].data[0].dataPoints[0].y === 5);
+
+var aroonCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 12, 9, 11] },
+  { x: 2, y: [11, 11, 9.5, 10] }
+];
+var aroonChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: aroonCandles }] }], indicators: [{ type: "aroon", period: 2 }, { type: "aroonosc", period: 2 }] }, render: function() {} };
+TI.apply(aroonChart);
+check("aroon up and down match bars since extreme", aroonChart.options.charts[1].data[0].dataPoints[0].y === 50 && aroonChart.options.charts[1].data[1].dataPoints[0].y === 0);
+check("aroon oscillator equals up minus down", aroonChart.options.charts[2].data[0].dataPoints[0].y === 50);
+
+var aoCandles = [
+  { x: 0, y: [9, 11, 9, 10] },
+  { x: 1, y: [11, 13, 11, 12] },
+  { x: 2, y: [13, 15, 13, 14] },
+  { x: 3, y: [15, 17, 15, 16] }
+];
+var aoChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: aoCandles }] }], indicators: [{ type: "ao", fastPeriod: 2, slowPeriod: 3 }] }, render: function() {} };
+TI.apply(aoChart);
+check("awesome oscillator column histogram", aoChart.options.charts[1].data[0].type === "column" && near(aoChart.options.charts[1].data[0].dataPoints[0].y, 1, 0.001) && aoChart.options.charts[1].data[0].dataPoints[0].color === "#26A69A");
+
+var trixTsiChart = { options: { charts: [{ data: [{ type: "line", dataPoints: [10, 12, 14, 16, 18].map(function(v, idx) { return { x: idx, y: v }; }) }] }], indicators: [{ type: "trix", period: 2 }, { type: "tsi", longPeriod: 2, shortPeriod: 2, signalPeriod: 2 }] }, render: function() {} };
+TI.apply(trixTsiChart);
+check("trix matches triple-smoothed EMA rate of change", trixTsiChart.options.charts[1].data[0].dataPoints[0].x === 4 && near(trixTsiChart.options.charts[1].data[0].dataPoints[0].y, 200 / 13, 0.001));
+check("tsi reaches 100 on monotonic upward ramp", trixTsiChart.options.charts[2].data[0].dataPoints[0].x === 3 && near(trixTsiChart.options.charts[2].data[0].dataPoints[0].y, 100, 0.001));
+
+var uoCandles = [
+  { x: 0, y: [9, 10, 8, 9] },
+  { x: 1, y: [9, 12, 9, 11] },
+  { x: 2, y: [11, 13, 10, 12] },
+  { x: 3, y: [12, 14, 11, 13] }
+];
+var uoChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: uoCandles }] }], indicators: [{ type: "uo", fastPeriod: 1, mediumPeriod: 2, slowPeriod: 3 }] }, render: function() {} };
+TI.apply(uoChart);
+check("ultimate oscillator matches 200 / 3 on uniform buying pressure", uoChart.options.charts[1].data[0].dataPoints[0].x === 3 && near(uoChart.options.charts[1].data[0].dataPoints[0].y, 200 / 3, 0.001));
+
+var cmoChart = { options: { charts: [{ data: [{ type: "line", dataPoints: [10, 12, 11].map(function(v, idx) { return { x: idx, y: v }; }) }] }], indicators: [{ type: "cmo", period: 2 }] }, render: function() {} };
+TI.apply(cmoChart);
+check("cmo matches (up - down) / (up + down) * 100", cmoChart.options.charts[1].data[0].dataPoints[0].x === 2 && near(cmoChart.options.charts[1].data[0].dataPoints[0].y, 100 / 3, 0.001));
+
+var vortexChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: uoCandles.slice(0, 3) }] }], indicators: [{ type: "vortex", period: 2 }] }, render: function() {} };
+TI.apply(vortexChart);
+check("vortex VI+ and VI- match expected ratios", near(vortexChart.options.charts[1].data[0].dataPoints[0].y, 4 / 3, 0.001) && near(vortexChart.options.charts[1].data[1].dataPoints[0].y, 0.5, 0.001));
+
+// BB %b, BB Width, Choppiness Index
+var bbDerivChart = { options: { charts: [{ data: [{ type: "line", dataPoints: [{ x: 0, y: 10 }, { x: 1, y: 20 }] }] }], indicators: [{ type: "bbpercent", period: 2, standardDeviations: 2 }, { type: "bbwidth", period: 2, standardDeviations: 2 }] }, render: function() {} };
+TI.apply(bbDerivChart);
+check("bbpercent matches 0.75", near(bbDerivChart.options.charts[1].data[0].dataPoints[0].y, 0.75, 0.001));
+check("bbwidth matches percentage width", near(bbDerivChart.options.charts[2].data[0].dataPoints[0].y, 400 / 3, 0.001));
+
+var chopChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: [{ x: 0, y: [9, 10, 8, 9] }, { x: 1, y: [9, 12, 9, 11] }] }] }], indicators: [{ type: "chop", period: 2 }] }, render: function() {} };
+TI.apply(chopChart);
+check("choppiness index matches logarithmic TR/range ratio", near(chopChart.options.charts[1].data[0].dataPoints[0].y, 100 * Math.log(5 / 4) / Math.log(2), 0.001));
+
+// A/D Line, Chaikin Oscillator, Elder's Force Index, Ease of Movement
+var adChoCandles = [
+  { x: 0, y: [9, 12, 8, 11], volume: 100 },
+  { x: 1, y: [9, 12, 8, 11], volume: 100 },
+  { x: 2, y: [9, 12, 8, 11], volume: 100 }
+];
+var adChoChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: adChoCandles }] }], indicators: [{ type: "ad" }, { type: "cho", fastPeriod: 2, slowPeriod: 3 }] }, render: function() {} };
+TI.apply(adChoChart);
+check("accumulation/distribution accumulates volume", adChoChart.options.charts[1].data[0].dataPoints[0].y === 50 && adChoChart.options.charts[1].data[0].dataPoints[2].y === 150);
+check("chaikin oscillator equals fast minus slow EMA of A/D", near(adChoChart.options.charts[2].data[0].dataPoints[0].y, 25, 0.001));
+
+var efiCandles = [
+  { x: 0, y: [10, 10, 10, 10], volume: 100 },
+  { x: 1, y: [12, 12, 12, 12], volume: 200 },
+  { x: 2, y: [15, 15, 15, 15], volume: 300 }
+];
+var efiChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: efiCandles }] }], indicators: [{ type: "efi", period: 2 }] }, render: function() {} };
+TI.apply(efiChart);
+check("elders force index matches EMA of price change times volume", efiChart.options.charts[1].data[0].dataPoints[0].x === 2 && near(efiChart.options.charts[1].data[0].dataPoints[0].y, 650, 0.001));
+
+var eomCandles = [
+  { x: 0, y: [9, 11, 9, 10], volume: 10000 },
+  { x: 1, y: [10, 13, 9, 12], volume: 20000 }
+];
+var eomChart = { options: { charts: [{ data: [{ type: "candlestick", dataPoints: eomCandles }] }], indicators: [{ type: "eom", period: 1, divisor: 10000 }] }, render: function() {} };
+TI.apply(eomChart);
+check("ease of movement matches midpoint move over box ratio", eomChart.options.charts[1].data[0].dataPoints[0].x === 1 && near(eomChart.options.charts[1].data[0].dataPoints[0].y, 2, 0.001));
 console.log(failures === 0 ? "ALL PASSED" : failures + " FAILED");
 process.exit(failures === 0 ? 0 : 1);
